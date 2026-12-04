@@ -454,6 +454,8 @@
  "cx2.sound.motion": "動き",
  "cx2.sound.motion_calm": "落ち着いた",
  "cx2.sound.motion_dynamic": "ダイナミック",
+ "cx2.sound.motion_calm_note": "穏やかで安定した動き。",
+ "cx2.sound.motion_dynamic_note": "動くカメラ、素早い切り替え、すべての場面で弾むように現れる言葉が音楽に合わせて動きます。ご自身のクリップは撮影したままです。実験的な機能です。",
  "cx2.sound.polish": "声を整える",
  "cx2.sound.tighten": "間とつなぎ言葉をカット",
  "cx2.sound.tighten_hint": "長い間や「えー」「あの」などの言葉をカットします",

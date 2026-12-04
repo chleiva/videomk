@@ -454,6 +454,8 @@
  "cx2.sound.motion": "움직임",
  "cx2.sound.motion_calm": "차분한",
  "cx2.sound.motion_dynamic": "역동적인",
+ "cx2.sound.motion_calm_note": "부드럽고 안정적인 움직임.",
+ "cx2.sound.motion_dynamic_note": "움직이는 카메라, 빠른 전환, 모든 장면에서 튀어나오는 단어가 음악에 맞춰 움직입니다. 직접 찍은 클립은 그대로 유지됩니다. 실험적 기능.",
  "cx2.sound.polish": "목소리 다듬기",
  "cx2.sound.tighten": "공백과 군말 줄이기",
  "cx2.sound.tighten_hint": "긴 공백과 ‘음’, ‘어’ 같은 말을 잘라 내요",

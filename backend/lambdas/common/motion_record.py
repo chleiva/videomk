@@ -2,22 +2,37 @@
 (engine/dynamic_scope.py, the same families the renderer uses). Pure: no model, no AWS. Calm (or no choice) adds nothing; the price is not touched (no credit change).
 
 Entry: {"field": "motion", "status": "applied" | "not_available", "asked": "dynamic", "delivered": "dynamic" | "calm", "source": "form", "n": scenes moved, "scenes": all scenes,
-        "by": {family: n}, "steady": own clips kept as filmed, "captions": bool, "reason": "motion_dynamic" | "motion_own_recording" | "motion_own_clips_only"}
+        "by": {family: n}, "steady": own clips kept as filmed, "captions": bool, "reason": "motion_dynamic" | "motion_own_recording" | "motion_own_clips_only" | "motion_no_scenes"}
+Lines in English, Spanish, Korean and Japanese (the record's locales, common/delivery._loc).
 """
 from typing import Any, Dict, List, Optional
 
-# family -> (en, es) words for "<what> on <n>"
-FAMILY_WORDS = {
-    "type": ("kinetic text", "texto cinético"),
-    "list": ("lists and text springing in", "listas y textos que entran con rebote"),
-    "data": ("camera and highlights on charts, maps and diagrams", "cámara y destellos en gráficos, mapas y diagramas"),
-    "photo": ("photos as moving stickers", "fotos como pegatinas en movimiento"),
-    "gallery": ("photo stacks on the beat", "fotos apiladas al ritmo"),
-    "clip": ("footage with camera moves and speed ramps", "vídeos con movimientos de cámara y cambios de velocidad"),
-    "board": ("cuts and finish on drawn scenes", "cortes y acabado en escenas dibujadas"),
-}
 ORDER = ("type", "list", "data", "photo", "gallery", "clip", "board")
-TITLE = {"en": "Motion", "es": "Movimiento"}
+FAMILY_WORDS = {
+    "en": {"type": "kinetic text", "list": "lists and text springing in", "data": "camera and highlights on charts, maps and diagrams", "photo": "photos as moving stickers",
+           "gallery": "photo stacks on the beat", "clip": "footage with camera moves and speed ramps", "board": "cuts and finish on drawn scenes"},
+    "es": {"type": "texto cinético", "list": "listas y textos que entran con rebote", "data": "cámara y destellos en gráficos, mapas y diagramas", "photo": "fotos como pegatinas en movimiento",
+           "gallery": "fotos apiladas al ritmo", "clip": "vídeos con movimientos de cámara y cambios de velocidad", "board": "cortes y acabado en escenas dibujadas"},
+    "ko": {"type": "키네틱 텍스트", "list": "튀어나오는 목록과 텍스트", "data": "차트·지도·도표의 카메라와 강조", "photo": "움직이는 스티커 사진",
+           "gallery": "박자에 맞춘 사진 스택", "clip": "카메라 이동과 속도 변화가 있는 영상", "board": "그린 장면의 컷과 마감"},
+    "ja": {"type": "キネティックテキスト", "list": "弾んで現れるリストとテキスト", "data": "グラフ・地図・図のカメラとハイライト", "photo": "動くステッカー写真",
+           "gallery": "ビートに合わせた写真の重なり", "clip": "カメラの動きと速度変化のある映像", "board": "描いた場面のカットと仕上げ"},
+}
+TEXT = {
+    "en": {"head": "Dynamic motion on {n} of {of} scenes: {parts}", "caps": "; captions as bold words that pop in as they are spoken", "steady": ". Kept steady: your own clips ({k}).", "end": ".",
+           "own_recording": "Dynamic motion was not applied: a video led by your own recording keeps it as you filmed it.",
+           "own_clips": "Dynamic motion was not applied: this video only has your own clips, which stay as you filmed them."},
+    "es": {"head": "Movimiento dinámico en {n} de {of} escenas: {parts}", "caps": "; subtítulos con palabras grandes que aparecen al hablar", "steady": ". Sin cambios: tus propios clips ({k}).", "end": ".",
+           "own_recording": "No aplicamos el movimiento dinámico: un video guiado por tu propia grabación se mantiene tal como la filmaste.",
+           "own_clips": "No aplicamos el movimiento dinámico: este video solo tiene tus propios clips, que se mantienen tal como los filmaste."},
+    "ko": {"head": "{of}개 장면 중 {n}개에 다이내믹 모션: {parts}", "caps": "; 자막은 말할 때 크게 튀어나오는 단어로", "steady": ". 그대로 유지: 직접 찍은 클립({k}).", "end": ".",
+           "own_recording": "다이내믹 모션은 적용되지 않았습니다: 직접 녹화한 영상이 이끄는 동영상은 촬영한 그대로 유지됩니다.",
+           "own_clips": "다이내믹 모션은 적용되지 않았습니다: 이 동영상에는 직접 찍은 클립만 있으며 촬영한 그대로 유지됩니다."},
+    "ja": {"head": "{of}場面のうち{n}場面にダイナミックモーション：{parts}", "caps": "；字幕は話すときに大きく弾む言葉で", "steady": "。そのまま：ご自身のクリップ（{k}）。", "end": "。",
+           "own_recording": "ダイナミックモーションは適用されませんでした：ご自身の録画が中心の動画は撮影したままです。",
+           "own_clips": "ダイナミックモーションは適用されませんでした：この動画にはご自身のクリップしかなく、撮影したままです。"},
+}
+TITLE = {"en": "Motion", "es": "Movimiento", "ko": "모션", "ja": "モーション"}
 
 
 def entry(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -39,33 +54,26 @@ def entry(event: Optional[Dict[str, Any]], plan: Optional[Dict[str, Any]]) -> Op
     return e
 
 
+def title(loc: str) -> str:
+    return TITLE.get(loc, TITLE["en"])
+
+
 def line(e: Dict[str, Any], loc: str) -> str:
-    """One plain sentence in English or Spanish."""
-    es = loc == "es"
+    """One plain sentence in the record's locale ('en', 'es', 'ko', 'ja')."""
+    tx = TEXT.get(loc, TEXT["en"])
+    words = FAMILY_WORDS.get(loc, FAMILY_WORDS["en"])
     reason = str(e.get("reason") or "")
     if reason == "motion_own_recording":
-        return ("No aplicamos el movimiento dinámico: un video guiado por tu propia grabación se mantiene tal como la filmaste."
-                if es else "Dynamic motion was not applied: a video led by your own recording keeps it as you filmed it.")
+        return tx["own_recording"]
     if reason in ("motion_own_clips_only", "motion_no_scenes"):
-        return ("No aplicamos el movimiento dinámico: este video solo tiene tus propios clips, que se mantienen tal como los filmaste."
-                if es else "Dynamic motion was not applied: this video only has your own clips, which stay as you filmed them.")
+        return tx["own_clips"]
     if reason != "motion_dynamic":
         return ""
     by = e.get("by") if isinstance(e.get("by"), dict) else {}
-    parts: List[str] = []
-    for f in ORDER:
-        n = int(by.get(f) or 0)
-        if n > 0:
-            parts.append("%s (%d)" % (FAMILY_WORDS[f][1 if es else 0], n))
-    n, of = int(e.get("n") or 0), int(e.get("scenes") or 0)
-    if es:
-        out = "Movimiento dinámico en %d de %d escenas: %s" % (n, of, ", ".join(parts))
-        out += "; subtítulos con palabras grandes que aparecen al hablar" if e.get("captions") else ""
-        steady = int(e.get("steady") or 0)
-        out += (". Sin cambios: tus propios clips (%d)." % steady) if steady else "."
-        return out
-    out = "Dynamic motion on %d of %d scenes: %s" % (n, of, ", ".join(parts))
-    out += "; captions as bold words that pop in as they are spoken" if e.get("captions") else ""
+    parts: List[str] = ["%s (%d)" % (words[f], int(by.get(f) or 0)) for f in ORDER if int(by.get(f) or 0) > 0]
+    sep = "、" if loc == "ja" else ", "
+    out = tx["head"].format(n=int(e.get("n") or 0), of=int(e.get("scenes") or 0), parts=sep.join(parts))
+    if e.get("captions"):
+        out += tx["caps"]
     steady = int(e.get("steady") or 0)
-    out += (". Kept steady: your own clips (%d)." % steady) if steady else "."
-    return out
+    return out + (tx["steady"].format(k=steady) if steady else tx["end"])

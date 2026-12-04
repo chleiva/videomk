@@ -279,6 +279,15 @@ def test_what_we_did_line_from_the_real_counts_in_english_and_spanish():
     assert row["title"] == "Motion" and row["line"] == en
 
 
+def test_what_we_did_line_in_korean_and_japanese():
+    e = motion_record.entry({"motion_style": "dynamic"}, PLAN)
+    ko, ja = delivery.line(e, "ko"), delivery.line(e, "ja")
+    assert ko.startswith("9개 장면 중 8개에 다이내믹 모션") and "(1)" in ko
+    assert ja.startswith("9場面のうち8場面にダイナミックモーション") and ja.endswith("。")
+    v = delivery.view({"status": "COMPLETE", "delivery": delivery.dumps(delivery.build(event={"motion_style": "dynamic"}, plan=PLAN))}, "ja")
+    assert next(x for x in v["delivery"] if x["field"] == "motion")["title"] == "モーション"
+
+
 def test_no_motion_entry_for_calm_and_not_applied_for_a_recording_led_video():
     assert motion_record.entry({}, {"beats": PLAN["beats"]}) is None
     assert motion_record.entry({"motion_style": "dynamic", "reduced_motion": True}, {}) is None

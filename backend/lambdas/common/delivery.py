@@ -842,7 +842,7 @@ def _title(entry: Dict[str, Any], locale: Optional[str]) -> Dict[str, str]:
         return {"title": REUSE_TITLE[entry["field"]][_loc(locale)]}
     if entry.get("field") == "motion":   # R530
         from common import motion_record
-        return {"title": motion_record.TITLE["es" if str(locale or "")[:2].lower() == "es" else "en"]}
+        return {"title": motion_record.title(_loc(locale))}
     try:
         from common import understood
         text = understood.title(entry, locale)
