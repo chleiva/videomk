@@ -16,12 +16,12 @@ describe("home page samples (public/samples)", () => {
       expect(size(s.file), `${s.file} <= 3 MB for a hero's phone file, 4.5 MB for the rest`).toBeLessThanOrEqual(hero ? 3e6 : 4.5e6);
       if (s.file1080) expect(size(s.file1080), `${s.file1080} <= 7 MB`).toBeLessThanOrEqual(7e6);
       expect(size(s.poster), `${s.poster} poster <= 90 KB (hero) / 70 KB`).toBeLessThanOrEqual(hero ? 90e3 : 70e3);
-      expect(s.seconds).toBeLessThanOrEqual(30);
+      expect(s.seconds, `${s.id}: cuts up to 36 s (30 s guideline; bakery kept whole, R532)`).toBeLessThanOrEqual(36);
     }
   });
-  it("all the media together stays small enough to live in the repository (<= 25 MB)", () => {
+  it("all the media together stays small enough to live in the repository (<= 26 MB; 25 MB until the bakery sample, R532, added 3.1 MB)", () => {
     const total = SAMPLES.reduce((n, s) => n + size(s.file) + (s.file1080 ? size(s.file1080) : 0) + size(s.poster), 0) + size("og.jpg");
-    expect(total).toBeLessThanOrEqual(25e6);
+    expect(total).toBeLessThanOrEqual(26e6);
   });
   it("ids are unique, each language has a hero narrated in it with its real sentence and a 1080p file, and every sample has both languages", () => {
     expect(new Set(SAMPLES.map((s) => s.id)).size).toBe(SAMPLES.length);
@@ -49,6 +49,9 @@ describe("home page samples (public/samples)", () => {
       const g = shapesFor(l);
       expect(g.shapes.map((s) => s.aspect)).toEqual(["wide", "tall", "square", "portrait"]);
       expect(g.more.every((s) => s.aspect === "wide")).toBe(true);
+      expect(g.more.length % 2, "the two-column grid under the shapes stays even").toBe(0);
+      expect(galleryFor(l).map((s) => s.id)).toContain("bakery");
+      expect(new Set(galleryFor(l)).size).toBe(galleryFor(l).length);
       expect(galleryFor(l)).not.toContain(heroFor(l));
       expect(galleryFor(l)[0].lang).toBe(l);
       expect(g.shapes.filter((s) => s.prompt).length).toBeGreaterThanOrEqual(2);   // the band's claim is shown: shapes WITH their sentences (audit H09)

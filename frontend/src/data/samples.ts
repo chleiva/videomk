@@ -1,5 +1,7 @@
 // The sample videos on the home page (public/samples/). Rules (docs/WEB_REDESIGN_2026.md section 7, docs/WEBSITE_SPRINT1_2026-12-01.md):
-//  - every video is a REAL VideoMK output made through the real pipeline (nothing mocked); the files here are short cuts (<= 30 s) with their sound;
+//  - every video is a REAL VideoMK output made through the real pipeline (nothing mocked); the files here are short cuts (up to 36 s) with their sound:
+//    30 s is the guideline; `bakery` (35.5 s, owner's pick 4 Dec 2026) is kept whole because a cut would drop its closing line (the address) and the
+//    'Made with VideoMK' end card;
 //  - `prompt` is shown with the video ONLY when it is the real prompt that produced it (an excerpt taken word for word is allowed); `null` means "title only".
 //    R309: the prompts of volcano, bolsa, bees, focus and pulpo were read from the video records on QA (the words the request was sent with); the two long dictated
 //    requests behind `jobs` and `agents` stay out (they are not sentences a visitor could read), so those two show their subject;
@@ -48,6 +50,14 @@ export const SAMPLES: Sample[] = [
     description: { en: "Stock footage and photos, a step-by-step diagram and a closing line.", es: "Imágenes y fotos con licencia, un diagrama paso a paso y una frase final.", ko: "스톡 영상과 사진, 단계별 다이어그램, 마무리 문장.", ja: "ストック映像と写真、ステップごとの図解、締めの一言。" },
   },
   {
+    id: "bakery", file: "/samples/bakery.mp4", poster: "/samples/bakery.webp", width: 1280, height: 720, seconds: 36, aspect: "wide", lang: "en",
+    title: { en: "Rosa's Bakery: bread made by hand", es: "La panadería de Rosa: pan hecho a mano", ko: "로사의 빵집: 손으로 만드는 빵", ja: "ローザのベーカリー：手でこねるパン" },
+    // R532: made on QA on 4 Dec 2026 from the "use my text as written" request below (the bakery and its street are invented; the narration is the request's own text)
+    promptShort: "Use my text as written: Every morning at five, the ovens at Rosa's Bakery are warm.",
+    prompt: "Use my text as written: Every morning at five, the ovens at Rosa's Bakery are warm. Our bakers knead the dough by hand and let it rise slowly, the way it has been done for three generations.",
+    description: { en: "A shop's own words read as written, over bakery footage and photos, with captions and music.", es: "El texto de una tienda leído tal cual, sobre imágenes y fotos de panadería, con subtítulos y música.", ko: "가게가 쓴 글을 그대로 읽어요. 빵집 영상과 사진, 자막과 음악 포함.", ja: "お店の文章をそのまま読み上げ。ベーカリーの映像と写真、字幕と音楽付き。" },
+  },
+  {
     id: "focus", file: "/samples/focus.mp4", poster: "/samples/focus.webp", width: 540, height: 960, seconds: 30, aspect: "tall", lang: "en",
     title: { en: "3 quick tips to focus while studying", es: "3 consejos rápidos para concentrarte al estudiar", ko: "공부할 때 집중하는 3가지 빠른 팁", ja: "勉強に集中するための3つのコツ" },
     prompt: "Three quick tips to focus when studying",
@@ -87,10 +97,11 @@ export const HEROES: Record<"en" | "es", Sample> = { en: byId("volcano"), es: by
 export function heroFor(locale: string): Sample { return locale === "es" ? HEROES.es : HEROES.en; }
 /** English hero (kept for callers that have no language). */
 export const HERO = HEROES.en;
-/** "Any shape": one real video per shape (16:9, 9:16, 1:1, 4:5), then two more wide ones. The wide slot of the Spanish page is narrated in Spanish; a page never repeats its own hero. */
+/** "Any shape": one real video per shape (16:9, 9:16, 1:1, 4:5), then four more wide ones. The wide slot of the Spanish page is narrated in Spanish; a page never repeats its own hero. */
 export function shapesFor(locale: string): { shapes: Sample[]; more: Sample[] } {
   const wide = locale === "es" ? byId("pulpo") : byId("bees");
-  const more = locale === "es" ? [byId("volcano"), byId("bees")] : [byId("forest"), byId("pulpo")];
+  // two rows of two on wide screens (.mk-more is a 2-column grid): the bakery joins both pages (R532), and each page adds the other language's hero so the grid stays even
+  const more = locale === "es" ? [byId("volcano"), byId("bees"), byId("bakery"), byId("forest")] : [byId("forest"), byId("pulpo"), byId("bakery"), byId("bolsa")];
   return { shapes: [wide, byId("focus"), byId("jobs"), byId("agents")], more };
 }
 /** Every sample under the hero, in page order. */
