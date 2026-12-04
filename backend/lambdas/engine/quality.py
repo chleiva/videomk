@@ -357,6 +357,9 @@ def soften_unverified(narration: str, cands: Sequence[Dict[str, str]], *, keep_f
     return new
 
 
+CLAIM_PLACEHOLDER = "any product feature, policy, price, guarantee or result stated as fact in this beat"   # the checker's own request for a beat with no specific to quote (review_claims): kind "claim", never words of the script; common/delivery.placeholder keeps it out of what the creator reads (R501)
+
+
 def degrade_unrepaired(beats: List[Dict[str, Any]], i: int, narration: str, bad: Sequence[Dict[str, str]], stats: Dict[str, Any]) -> bool:
     """R461: a flagged beat whose rewrite was not usable. The sentences that carry the unverified specifics are dropped by code when that is safe (`soften_unverified`), and EVERY unverified
     specific is recorded in `stats["unverified"]` with what happened to it ("sentence_dropped" | "kept"), so nothing unverified ships unseen. -> was the narration changed?"""
@@ -406,7 +409,7 @@ def ground_check(plan: Dict[str, Any], texts: Sequence[str], ask_small: Ask, *, 
                 cands.append({"kind": "leak", "text": leak.group(0)})
                 stats["leaks"] += 1
             if review_claims and not cands and len(narr.split()) >= 8:
-                cands.append({"kind": "claim", "text": "any product feature, policy, price, guarantee or result stated as fact in this beat"})
+                cands.append({"kind": "claim", "text": CLAIM_PLACEHOLDER})
             if cands:
                 items.append({"i": i, "narration": narr, "cands": cands})
         stats["candidates"] = sum(len(x["cands"]) for x in items)

@@ -1,0 +1,80 @@
+{
+ "about": "QA deploy round 4, video V1 (03bdb028-6cbc-5ebc-8afd-ab9ca26c24f9): script mode, product-marketing guide, knob grounding_all_beats_on on. plan_r1.json read-only from the QA bucket (trimmed) and the delivery record it got (docs/deploy_log_2026-12-04c/qa_videos_summary.json).",
+ "plan": {
+  "language": "en",
+  "skills": [
+   "product-marketing"
+  ],
+  "script_mode": {
+   "mode": "creator_text",
+   "from": "prompt",
+   "source": "words",
+   "words": 90,
+   "seconds": 33.3,
+   "beats": 3,
+   "restored_beats": 0,
+   "verified": true
+  },
+  "unverified_claims": [
+   {
+    "beat": 1,
+    "kind": "entity",
+    "text": "Rosa's Bakery",
+    "action": "kept"
+   },
+   {
+    "beat": 2,
+    "kind": "claim",
+    "text": "any product feature, policy, price, guarantee or result stated as fact in this b",
+    "action": "kept"
+   },
+   {
+    "beat": 3,
+    "kind": "entity",
+    "text": "Mill Street",
+    "action": "kept",
+    "on_screen": true
+   }
+  ]
+ },
+ "beats": [
+  {
+   "narration": "Every morning at five, the ovens at Rosa's Bakery are warm. Our bakers knead the dough by hand and let it rise slowly, the way it has been done for three generations.",
+   "scene": {
+    "type": "clip"
+   }
+  },
+  {
+   "narration": "By seven, the shelves are full of crusty sourdough, soft cinnamon rolls and butter croissants that flake at the first bite. We use local flour, fresh eggs from a farm down the road, and no shortcuts.",
+   "scene": {
+    "type": "gallery"
+   }
+  },
+  {
+   "narration": "Come in for a coffee and a warm slice of bread. Rosa's Bakery is on Mill Street, open every day until six.",
+   "scene": {
+    "type": "image"
+   }
+  }
+ ],
+ "grounding": {
+  "coverage": "all",
+  "unchecked_claims": [],
+  "from_material": []
+ },
+ "stored_delivery": [
+  {
+   "field": "facts.unverified",
+   "status": "not_checked",
+   "claims": [
+    "Rosa's Bakery",
+    "any product feature, policy, price, guarantee or result stat",
+    "Mill Street"
+   ],
+   "reason": "claims_not_checked",
+   "n": 3,
+   "line": "We could not check 3 facts: “Rosa's Bakery”, “any product feature, policy, price, guarantee or result stat”, “Mill Street”.",
+   "title": "Facts"
+  }
+ ]
+}

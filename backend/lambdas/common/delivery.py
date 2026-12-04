@@ -210,14 +210,35 @@ MAX_CLAIMS = 3        # slice 9: claims named in one line ("We could not check 4
 CLAIM_CHARS = 60
 
 
+# The fact check's internal request "review this beat's product claims" (engine/quality.py, engine/v3/small.py: a candidate of kind "claim" whose text is an instruction to the checker,
+# not words of the script). It may be kept in `plan.unverified_claims` (the checker said the beat's product claims are unsupported), but it is never quoted to the creator: deploy log 04c,
+# V1 said 'We could not check 3 facts: "Rosa's Bakery", "any product feature, policy, price, guarantee or result stat", "Mill Street".'
+PLACEHOLDER_KINDS = ("claim",)
+PLACEHOLDER_TEXT = "any product feature, policy, price, guarantee or result"
+
+
+def placeholder(row: Any) -> bool:
+    """A row of the fact check that is its own placeholder, not a claim quoted from the script."""
+    if not isinstance(row, dict):
+        return False
+    text = " ".join(str(row.get("text") or "").split()).lower()
+    return str(row.get("kind") or "") in PLACEHOLDER_KINDS or text.startswith(PLACEHOLDER_TEXT)
+
+
 def _claim_texts(rows: Any, keep: Any = None) -> List[str]:
+    """The claims of the fact check's rows that are words of the script, each once. Placeholders (`placeholder`) are never named."""
     out: List[str] = []
     for r in rows if isinstance(rows, list) else []:
-        if isinstance(r, dict) and (keep is None or keep(r)):
+        if isinstance(r, dict) and (keep is None or keep(r)) and not placeholder(r):
             t = " ".join(str(r.get("text") or "").split())
             if t and t not in out:
                 out.append(t)
     return out
+
+
+def _unnamed_claims(rows: Any, keep: Any = None) -> int:
+    """How many scenes the fact check could not confirm with only its placeholder to show for it (counted, never named)."""
+    return len({r.get("beat") if r.get("beat") is not None else k for k, r in enumerate(rows if isinstance(rows, list) else []) if placeholder(r) and (keep is None or keep(r))})
 
 
 def _slice9_facts(g: Dict[str, Any], plan: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -225,8 +246,10 @@ def _slice9_facts(g: Dict[str, Any], plan: Dict[str, Any]) -> List[Dict[str, Any
     video's state stays "Made as you asked" when nothing else changed), and with the creator's own media what was taken from their material."""
     out: List[Dict[str, Any]] = []
     kept = _claim_texts(plan.get("unverified_claims"), lambda r: r.get("action") == "kept") + _claim_texts(g.get("unchecked_claims"))
-    if kept:
-        out.append(_entry("facts.unverified", "not_checked", reason="claims_not_checked", n=len(kept), claims=kept))
+    kept = list(dict.fromkeys(kept))
+    unnamed = _unnamed_claims(plan.get("unverified_claims"), lambda r: r.get("action") == "kept")   # the checker's placeholder: counted ("... and 1 more", "We could not check 1 fact in the narration."), never quoted
+    if kept or unnamed:
+        out.append(_entry("facts.unverified", "not_checked", reason="claims_not_checked", n=len(kept) + unnamed, claims=kept or None))
     mine = _claim_texts(g.get("from_material"))
     if mine:
         out.append(_entry("facts.material", "not_checked", reason="facts_from_material", n=len(mine), claims=mine))
@@ -555,6 +578,9 @@ def line(entry: Dict[str, Any], locale: Optional[str] = None) -> str:
         return reuse_line(entry, loc)
     if reason in ("claims_not_checked", "facts_from_material") and isinstance(entry.get("claims"), list) and entry["claims"]:
         return REASON_TEXT[reason][loc].format(**_claims_words(entry, loc))
+    if reason == "claims_not_checked" and _count(entry.get("n")) > 0:   # R501: only the checker's placeholder was unconfirmed: the count, no quote
+        n = _count(entry.get("n"))
+        return CLAIMS_COUNTED[loc].format(n=n, facts=("dato" if n == 1 else "datos") if loc == "es" else ("fact" if n == 1 else "facts"))
     if reason in ("claims_not_checked", "facts_from_material"):   # (a row without its claims: the plain sentence)
         return CLAIMS_PLAIN[reason][loc]
     if reason in REASON_TEXT:
@@ -596,6 +622,16 @@ VALUE_ES = {("music", "none"): "ninguna", ("narration", "none"): "ninguna", ("mu
 
 CLAIMS_PLAIN = {"claims_not_checked": REASON_TEXT["claims_unverified"],
                 "facts_from_material": {"en": "Some facts come from your material and were not checked against other sources.", "es": "Algunos datos vienen de tu material y no se comprobaron con otras fuentes."}}
+
+
+CLAIMS_COUNTED = {"en": "We could not check {n} {facts} in the narration.", "es": "No pudimos comprobar {n} {facts} de la narración."}
+
+
+def _count(v: Any) -> int:
+    try:
+        return max(0, int(v or 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _claims_words(entry: Dict[str, Any], loc: str) -> Dict[str, Any]:

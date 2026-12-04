@@ -225,7 +225,7 @@ def grounding_check_and_rewrite(plan: Dict[str, Any], written_from: Sequence[str
                         stats["from_material"].append({"beat": i + 1, "kind": c["kind"], "text": c["text"][:80]})
             leak = q.LEAK.search(narr)
             if review_claims and not cands and not leak and len(narr.split()) >= 8:
-                cands.append({"kind": "claim", "text": "any product feature, policy, price, guarantee or result stated as fact in this beat"})
+                cands.append({"kind": "claim", "text": q.CLAIM_PLACEHOLDER})
             if leak:
                 stats["leaks"] += 1
             if cands or leak:
