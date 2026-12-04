@@ -33,7 +33,8 @@ def call(method, query=None, body=None, user=USER, path_user=None, ip="203.0.113
     return wallet_api.handler(ev, None)
 
 
-def put(kind, version=1, platform="web", **kw):
+def put(kind, version=None, platform="web", **kw):
+    version = consents.WORDING[kind] if version is None else version   # the wording in force (photo_meta is 2 since R462)
     extra = {k: kw.pop(k) for k in ("user", "ip", "path_user") if k in kw}
     return call("PUT", body={"kind": kind, "version": version, "platform": platform, "app_version": "1.0.3", **kw}, **extra)
 
@@ -60,7 +61,7 @@ def test_photo_consent_is_recorded_with_version_time_platform(world):
     r = put("photo_meta", platform="ios")
     assert r["statusCode"] == 200 and body_of(r)["photo_meta"]["granted"] is True
     it = item(world, "photo_meta")
-    assert it["version"] == 1 and it["platform"] == "ios" and it["state"] == "granted" and "ttl" not in it and re.match(r"^\d{4}-\d\d-\d\dT", it["at"])
+    assert it["version"] == 2 and it["platform"] == "ios" and it["state"] == "granted" and "ttl" not in it and re.match(r"^\d{4}-\d\d-\d\dT", it["at"])
     assert "ip" not in it   # the place consent keeps no IP: not needed as proof
     assert consents.photo_meta_allowed(USER) is True and consents.photo_meta_allowed(OTHER) is False
 
@@ -77,11 +78,11 @@ def test_withdrawal_switches_it_off_and_keeps_the_proof_of_the_grant(world):
 
 def test_a_stale_wording_version_is_refused_and_a_read_failure_is_not_consent(world, monkeypatch):
     r = put("photo_meta", version=7)
-    assert r["statusCode"] == 409 and body_of(r)["code"] == "consent_version" and body_of(r)["version"] == 1
+    assert r["statusCode"] == 409 and body_of(r)["code"] == "consent_version" and body_of(r)["version"] == 2
     put("photo_meta")
-    monkeypatch.setitem(consents.WORDING, "photo_meta", 2)
+    monkeypatch.setitem(consents.WORDING, "photo_meta", 3)
     assert consents.photo_meta_allowed(USER) is False   # the wording changed: asked again
-    monkeypatch.setitem(consents.WORDING, "photo_meta", 1)
+    monkeypatch.setitem(consents.WORDING, "photo_meta", 2)
     monkeypatch.setattr(consents, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     assert consents.photo_meta_allowed(USER) is False   # the safe side
 
@@ -227,3 +228,43 @@ def test_the_same_video_stores_and_uses_both_with_consent_and_stops_after_withdr
     assert "Rome" in raw.slot_place(USER, {"lat": 41.9, "lon": 12.5})["pl"]
     call("DELETE", {"kind": "photo_meta"})
     assert raw.capture_time({}, VIDEO_FACTS, USER) is None and raw.capture_place(USER, {}, VIDEO_FACTS) == {}
+
+
+# ---------------------------------------------------------------- R462: the wording of 4 Dec 2026 (docs/CONSENT_WORDING_R462.md)
+def test_the_photo_wording_is_version_2_and_a_grant_of_the_old_wording_is_asked_again(world):
+    assert consents.WORDING == {"photo_meta": 2, "terms": 1, "marketing": 1}
+    r = put("photo_meta", version=1)                                                              # a client that still shows the old text
+    assert r["statusCode"] == 409 and body_of(r)["code"] == "consent_version" and body_of(r)["version"] == 2
+    world.ddb.Table("Usage").put_item(Item={**consents._key("photo_meta", USER), "state": "granted", "version": 1, "at": "2026-12-02T10:00:00Z", "platform": "web"})   # given under the old wording
+    assert consents.photo_meta_allowed(USER) is False                                             # not consent to the new text: time and place are dropped until the person answers again
+    b = body_of(call("GET", {"kind": "all"}))["photo_meta"]
+    assert b["granted"] is False and b["version"] == 2 and b["at"] is None                        # the default stays OFF (GDPR decision of 1 Dec 2026)
+    assert put("photo_meta")["statusCode"] == 200 and consents.photo_meta_allowed(USER) is True
+
+
+def test_the_three_clients_carry_the_approved_wording_and_version_2():
+    """The owner's text of R462 is in the web, Android and iOS string files, in English and Spanish, and each client sends wording version 2 for photo_meta. The 'never sell' and 'Not now' lines are unchanged."""
+    import json as _json
+    import os as _os
+    import xml.etree.ElementTree as ET
+
+    root = _os.path.abspath(_os.path.join(_os.path.dirname(__file__), "..", ".."))
+    en = {"title": "Use the time and place of your photos?",
+          "ask": "With the time and place of your photos and videos, your video can tell the story day by day and name the places you visited.",
+          "why": "The time puts your media in order and makes chapters such as \u2018Day 1\u2019 and \u2018Day 2\u2019. The place lets the story say \u2018Lisbon\u2019 instead of \u2018a city\u2019. "
+                 "Without them the video is still made, in the order you added the files and without place names.",
+          "not": "We never sell it. We keep only the time and a place rounded to about 1 km, never the exact spot. You can switch it off in Settings at any time and ask us to delete it.",
+          "works": "Choosing \u201cNot now\u201d changes nothing else: VideoMK works fully without it."}
+    web = {lang: _json.load(open(_os.path.join(root, "frontend", "src", "i18n", f"common.{lang}.json"), encoding="utf-8")) for lang in ("en", "es")}
+    droid = {lang: {s.get("name"): (s.text or "") for s in ET.parse(_os.path.join(root, "mobile", "android", "app", "src", "main", "res", folder, "strings_consent.xml")).getroot()}
+             for lang, folder in (("en", "values"), ("es", "values-es"))}
+    ios = _json.load(open(_os.path.join(root, "mobile", "ios", "Packages", "VideoMKCore", "Sources", "VideoMKCore", "Strings", "Localizable.xcstrings"), encoding="utf-8"))["strings"]
+    for k, text in en.items():
+        assert web["en"][f"consent.photo_{k}"] == droid["en"][f"consent_photo_{k}"] == ios[f"consent.photo.{k}"]["localizations"]["en"]["stringUnit"]["value"] == text, k
+        es = web["es"][f"consent.photo_{k}"]
+        assert es == droid["es"][f"consent_photo_{k}"] == ios[f"consent.photo.{k}"]["localizations"]["es"]["stringUnit"]["value"] and es != text, k
+    assert "día a día" in web["es"]["consent.photo_ask"] and "«Día 1»" in web["es"]["consent.photo_why"] and "«Lisboa»" in web["es"]["consent.photo_why"]
+    src = lambda *p: open(_os.path.join(root, *p), encoding="utf-8").read()   # noqa: E731
+    assert "{ photo_meta: 2, terms: 1, marketing: 1 }" in src("frontend", "src", "lib", "consents.ts")
+    assert "kind == .photoMeta ? 2 : 1" in src("mobile", "ios", "Packages", "VideoMKCore", "Sources", "VideoMKCore", "Consents.swift")
+    assert "if (kind == ConsentKind.PhotoMeta) 2 else 1" in src("mobile", "android", "app", "src", "main", "kotlin", "com", "videomk", "app", "core", "Consents.kt")

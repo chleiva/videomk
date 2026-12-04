@@ -11,7 +11,7 @@ export interface Block { version: number; granted: boolean; at: string | null; w
 export interface ConsentsStatus { photo_meta: Block; terms: Block; marketing: Block; minAge: number }
 
 /** The wording version this build shows. The server refuses (409) another one; raise it together with the server's `consents.WORDING`. */
-export const WORDING: Record<ConsentKind, number> = { photo_meta: 1, terms: 1, marketing: 1 };
+export const WORDING: Record<ConsentKind, number> = { photo_meta: 2, terms: 1, marketing: 1 };
 
 const block = (b: any, kind: ConsentKind): Block => ({
   version: typeof b?.version === "number" ? b.version : WORDING[kind], granted: b?.granted === true,

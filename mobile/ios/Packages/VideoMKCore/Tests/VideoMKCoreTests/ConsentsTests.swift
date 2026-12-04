@@ -27,7 +27,7 @@ private let body = """
         #expect(fails(401, "{}") == .unauthorized && fails(409, #"{"code": "consent_version"}"#) == .versionChanged)
         #expect(fails(403, #"{"message": "Missing Authentication Token"}"#) == .unsupported && fails(200, #"{"providers": []}"#) == .unsupported && fails(500, "{}") == .server)
         let p = ConsentsRules.giveBody(.photoMeta, appVersion: "1.0.3")
-        #expect(p["kind"] as? String == "photo_meta" && p["platform"] as? String == "ios" && p["version"] as? Int == 1 && p["confirmed"] == nil)
+        #expect(p["kind"] as? String == "photo_meta" && p["platform"] as? String == "ios" && p["version"] as? Int == 2 && p["confirmed"] == nil)
         #expect(ConsentsRules.giveBody(.terms, appVersion: "1")["confirmed"] as? Bool == true)
         #expect((ConsentsRules.giveBody(.marketing, appVersion: String(repeating: "9", count: 80))["app_version"] as? String)?.count == 32)
     }
@@ -124,7 +124,7 @@ private let body = """
                 #expect(tr("signin.terms_md").contains("18"))
             }
         }
-        Localization.$override.withValue(.en) { #expect(tr("consent.photo.ask").contains("do you mind sharing them so we can enrich your video properly?") && tr("consent.photo.not").contains("never sell")) }
+        Localization.$override.withValue(.en) { #expect(tr("consent.photo.ask").contains("your video can tell the story day by day and name the places you visited") && tr("consent.photo.title") == "Use the time and place of your photos?" && tr("consent.photo.not").contains("never sell")) }
     }
 }
 

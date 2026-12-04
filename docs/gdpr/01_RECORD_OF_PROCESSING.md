@@ -65,7 +65,7 @@ Processor regions: see `05_PROCESSOR_AND_TRANSFER_REGISTER.md`.
 | Data | Time taken; place rounded to about 1 km on the device; place name made on our servers from our own map data (no third party receives it) |
 | Recipients | AWS only |
 | Retention | Place name and time stay with the video. Rounded coordinates stay in the stored request copy (until the video is deleted) and in the Step Functions history (90 days). Not in the video plan |
-| Legal basis | **Consent** (Art. 6(1)(a)), after r351: **off by default**, asked on the first upload ("it helps us enrich your video: do you mind sharing the place and time?") with Allow and Not now, stored with version and timestamp, withdrawable in Settings. Today (before r351 ships) the apps default to on: that is not valid consent; fix is in progress |
+| Legal basis | **Consent** (Art. 6(1)(a)), after r351: **off by default**, asked on the first upload (wording version 2 since 4 Dec 2026, R462: "With the time and place of your photos and videos, your video can tell the story day by day and name the places you visited."; `docs/CONSENT_WORDING_R462.md`) with Allow and Not now, stored with version and timestamp, withdrawable in Settings. Today (before r351 ships) the apps default to on: that is not valid consent; fix is in progress |
 | Open point | Video files are uploaded untouched and may carry hidden place and time. Reading it "only when allowed" must apply to server-side reading too (lawyer and engineer to confirm) |
 
 ### A5. AI rating of requests (profiling) , PLANNED, NOT BUILT

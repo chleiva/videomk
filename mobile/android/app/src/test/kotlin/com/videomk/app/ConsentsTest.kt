@@ -56,7 +56,7 @@ class ConsentsTest {
         assertEquals(ConsentsResult.Unsupported, ConsentsRules.result(200, """{"providers": []}"""))   // a server that has not shipped R351
         assertEquals(ConsentsResult.Failed, ConsentsRules.result(500, "{}"))
         val p = ConsentsRules.giveBody(ConsentKind.PhotoMeta, "1.0.3").toString()
-        assertTrue(p.contains(""""kind":"photo_meta"""") && p.contains(""""platform":"android"""") && p.contains(""""version":1""") && !p.contains("confirmed"))
+        assertTrue(p.contains(""""kind":"photo_meta"""") && p.contains(""""platform":"android"""") && p.contains(""""version":2""") && !p.contains("confirmed"))
         assertTrue(ConsentsRules.giveBody(ConsentKind.Terms, "1").toString().contains(""""confirmed":true"""))
         assertEquals(32, parseObject(ConsentsRules.giveBody(ConsentKind.Marketing, "9".repeat(80)).toString())["app_version"].toString().trim('"').length)
     }
@@ -175,7 +175,7 @@ class ConsentsTest {
             assertTrue(Txt.s(com.videomk.app.R.string.auth_legal_line, "T", "P").contains("18"))
         }
         Txt.provider = JvmStringProvider()
-        assertTrue(Txt.s(com.videomk.app.R.string.consent_photo_ask).contains("do you mind sharing them so we can enrich your video properly?"))
+        assertTrue(Txt.s(com.videomk.app.R.string.consent_photo_ask).contains("your video can tell the story day by day and name the places you visited"))
         assertTrue(Txt.s(com.videomk.app.R.string.consent_photo_not).contains("never sell"))
     }
 }

@@ -23,7 +23,7 @@ logger = logging.getLogger()
 
 KINDS = ("photo_meta", "terms", "marketing")
 PREFIX = {"photo_meta": "consent_photo:", "terms": "consent_terms:", "marketing": "consent_mkt:"}
-WORDING = {"photo_meta": 1, "terms": 1, "marketing": 1}   # raise one to ask everybody again (the text is in the apps and on the web)
+WORDING = {"photo_meta": 2, "terms": 1, "marketing": 1}   # raise one to ask everybody again (the text is in the apps and on the web). photo_meta 2 (R462, 4 Dec 2026): the question says what the person gets (day by day, place names); docs/CONSENT_WORDING_R462.md
 MIN_AGE = 18
 PLATFORMS = ("ios", "android", "web")
 APP_VERSION_MAX = 32

@@ -21284,13 +21284,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Time and place of your photos"
+            "value" : "Use the time and place of your photos?"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hora y lugar de tus fotos"
+            "value" : "¿Usar la hora y el lugar de tus fotos?"
           }
         }
       }
@@ -21301,13 +21301,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It is very important for us to get the location and time of your photos and videos: do you mind sharing them so we can enrich your video properly?"
+            "value" : "With the time and place of your photos and videos, your video can tell the story day by day and name the places you visited."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para nosotros es muy importante conocer el lugar y la hora de tus fotos y videos: ¿te importa compartirlos para que podamos enriquecer bien tu video?"
+            "value" : "Con la hora y el lugar de tus fotos y videos, tu video puede contar la historia día a día y nombrar los sitios que visitaste."
           }
         }
       }
@@ -21318,13 +21318,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "We use the time to put your photos and videos in order, and the place to name places in your story and enrich the video. Without them the video is still made, just with less detail."
+            "value" : "The time puts your media in order and makes chapters such as ‘Day 1’ and ‘Day 2’. The place lets the story say ‘Lisbon’ instead of ‘a city’. Without them the video is still made, in the order you added the files and without place names."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usamos la hora para ordenar tus fotos y videos, y el lugar para nombrar sitios en tu historia y enriquecer el video. Sin ellos el video se hace igual, con menos detalle."
+            "value" : "La hora pone tus fotos y videos en orden y crea capítulos como «Día 1» y «Día 2». El lugar permite que la historia diga «Lisboa» en vez de «una ciudad». Sin ellos el video se hace igual, en el orden en que añadiste los archivos y sin nombres de lugares."
           }
         }
       }

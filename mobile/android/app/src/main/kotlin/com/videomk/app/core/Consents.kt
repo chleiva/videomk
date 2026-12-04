@@ -66,7 +66,7 @@ sealed interface ConsentsResult {
 
 object ConsentsRules {
     /** The version of each wording this build shows. The server refuses (409) another one; raise it together with the server's `consents.WORDING`. */
-    fun wording(kind: ConsentKind): Int = 1
+    fun wording(kind: ConsentKind): Int = if (kind == ConsentKind.PhotoMeta) 2 else 1   // photo_meta 2: the R462 wording (4 Dec 2026)
 
     fun result(code: Int, body: String): ConsentsResult {
         val o = runCatching { parseObject(body) }.getOrNull()

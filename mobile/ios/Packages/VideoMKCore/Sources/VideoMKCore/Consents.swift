@@ -59,7 +59,7 @@ public enum ConsentsFailure: Error, Equatable, Sendable {
 
 public enum ConsentsRules {
     /// The version of each wording this build shows. The server refuses (409) another one; raise it together with the server's `consents.WORDING`.
-    public static func wording(_ kind: ConsentKind) -> Int { 1 }
+    public static func wording(_ kind: ConsentKind) -> Int { kind == .photoMeta ? 2 : 1 }   // photo_meta 2: the R462 wording (4 Dec 2026)
 
     public static func result(status: Int, body: Data) throws -> ConsentsStatus {
         let o = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]

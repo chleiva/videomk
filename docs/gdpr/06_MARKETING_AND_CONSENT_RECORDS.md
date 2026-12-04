@@ -60,7 +60,8 @@ Keep the consent record while the person is subscribed and **6 years** after the
 ## 8. The same standard for the other consents
 
 ### 8.1 Photo and video time and place (consent, after r351)
-- Asked once, on the first photo or video upload, in plain words: "It helps us enrich your video: do you mind sharing the place and time?" Two buttons of equal weight: Allow and Not now. Off if no answer.
+- Asked once, on the first photo or video upload, in plain words. Wording version 2 (R462, 4 Dec 2026; full text and Spanish in `docs/CONSENT_WORDING_R462.md`): title "Use the time and place of your photos?", then "With the time and place of your photos and videos, your video can tell the story day by day and name the places you visited." Two buttons of equal weight: Allow and Not now. Off if no answer.
+- Wording register (`consents.WORDING["photo_meta"]`): version 1, 1 Dec 2026 to 4 Dec 2026 ("It is very important for us to get the location and time of your photos and videos: do you mind sharing them so we can enrich your video properly?"); version 2, from 4 Dec 2026 (says what the person gets: day by day chapters, place names). A grant of version 1 is not a grant of version 2: the person is asked again, and until then time and place are dropped.
 - Record, per account: choice (`allowed` or `declined`), wording version, time, platform, app version. Same table design as the AI consent (`common/ai_consent.py`: one record per account in the usage table, `version`, `at`, `platform`, `app_version`, removed on withdrawal and deletion). Because this is the basis relied on (Art. 6(1)(a)), keep proof of a "yes" while it is in force; a "no" needs only the current state.
 - Withdraw: Settings switch; takes effect for new uploads at once; does not delete place names already in videos (offer deletion).
 - Apply to all media: photo and video places and times are read and sent only when allowed.

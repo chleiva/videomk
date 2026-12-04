@@ -50,9 +50,9 @@
     <string name="report_err_rate_limited">You have sent a lot of reports just now. Please try again a little later.</string>
     <string name="report_err_invalid">That report could not be sent. Please check it and try again.</string>
     <string name="report_err_failed">Something went wrong on our side. Try again in a moment.</string>
-    <string name="consent_photo_title">Time and place of your photos</string>
-    <string name="consent_photo_ask">It is very important for us to get the location and time of your photos and videos: do you mind sharing them so we can enrich your video properly?</string>
-    <string name="consent_photo_why">We use the time to put your photos and videos in order, and the place to name places in your story and enrich the video. Without them the video is still made, just with less detail.</string>
+    <string name="consent_photo_title">Use the time and place of your photos?</string>
+    <string name="consent_photo_ask">With the time and place of your photos and videos, your video can tell the story day by day and name the places you visited.</string>
+    <string name="consent_photo_why">The time puts your media in order and makes chapters such as ‘Day 1’ and ‘Day 2’. The place lets the story say ‘Lisbon’ instead of ‘a city’. Without them the video is still made, in the order you added the files and without place names.</string>
     <string name="consent_photo_not">We never sell it. We keep only the time and a place rounded to about 1 km, never the exact spot. You can switch it off in Settings at any time and ask us to delete it.</string>
     <string name="consent_photo_works">Choosing “Not now” changes nothing else: VideoMK works fully without it.</string>
     <string name="consent_photo_allow">Allow</string>

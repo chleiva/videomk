@@ -127,6 +127,6 @@ describe("words", () => {
       expect(EN[k], k).toBeTruthy(); expect(ES[k], k).toBeTruthy();
     }
     expect(EN["signin.fine"]).toContain("18"); expect(ES["signin.fine"]).toContain("18");
-    expect(EN["consent.photo_ask"]).toContain("do you mind sharing them"); expect(EN["consent.photo_not"]).toMatch(/never sell/);
+    expect(EN["consent.photo_ask"]).toContain("tell the story day by day"); expect(EN["consent.photo_why"]).toContain("‘Lisbon’ instead of ‘a city’"); expect(WORDING.photo_meta).toBe(2); expect(EN["consent.photo_not"]).toMatch(/never sell/);
   });
 });
