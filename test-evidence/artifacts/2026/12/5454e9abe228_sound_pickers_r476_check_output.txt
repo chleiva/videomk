@@ -1,0 +1,132 @@
+PASS 390x844_light before: Voice is the plain line "Chosen for you", Music Auto / Off, no Mood row SOUND Narration language Auto English Español Français Suomi Voice Chosen for you Music Au
+PASS 390x844_light before: no page errors 
+PASS 390x844_light closed: nothing above moved (language, voice row and music row sit where they sat; the voice row has the same height) {"before":{"language":"257,49,113,44","voice":"20,93,350,44","music":"20,149,350,69"},"after":{"language":"257,49,113,44","voice":"20,93,350,44","music":"20,149,350,69"}}
+PASS 390x844_light closed: two rows that open (Voice, Mood), both collapsed, no list, still one dialog 
+PASS 390x844_light closed: no sample was fetched before a list was opened 
+PASS 390x844_light voice: Enter opens the row in place (aria-expanded, a visible focus ring on the row, no new dialog) 
+PASS 390x844_light voice: "Chosen for you" first and selected, then the three English voices Chosen for you|Ruth|Matthew|Amy
+PASS 390x844_light voice: opening the list fetched its three samples once (they then play from memory) /previews/voice/en/Ruth.mp3,/previews/voice/en/Matthew.mp3,/previews/voice/en/Amy.mp3
+PASS 390x844_light voice: arrow keys move, Space chooses (Matthew); the closed value follows 
+PASS 390x844_light voice: every target is 44 pt or more 
+PASS 390x844_light voice: the sample plays (the button becomes Stop, pressed, named) 
+PASS 390x844_light voice: starting another sample stops the first (one at a time) 
+PASS 390x844_light voice: the same button stops it 
+PASS 390x844_light voice: with the connection gone the sample still plays (kept in memory when the list opened) 
+PASS 390x844_light voice: text contrast 4.5:1 or more 
+PASS 390x844_light voice: all text 14 px or more 
+PASS 390x844_light voice: no horizontal scroll 
+PASS 390x844_light voice: closing the row removes the list and keeps the choice 
+PASS 390x844_light mood: seven moods, Any selected, no track list yet 
+PASS 390x844_light mood: Warm shows its tracks, "Chosen for you" first (7 tracks) Chosen for you|Soft piano, memory|Lo-fi evening|Acoustic warm|Mediterranean sun|Jazz cafe|Electro chill|Bossa nova, sunn
+PASS 390x844_light mood: choosing a track; the closed value reads "Warm · Jazz cafe" 
+PASS 390x844_light mood: a track sample plays 
+PASS 390x844_light mood: every target is 44 pt or more 
+PASS 390x844_light mood: text contrast 4.5:1 or more 
+PASS 390x844_light mood: no horizontal scroll 
+PASS 390x844_light mood: Music Off hides the row, Auto brings it back with the choice kept 
+PASS 390x844_light summary: the chip says 2 changed (voice, music) Landscape · 4 min 2 changed
+PASS 390x844_light request: Create sends voice, music_mood and music_track (and no music: off) {"v":"Matthew","m":"warm","t":"jazz-cafe","paths":""}
+PASS 390x844_light after: no page errors 
+PASS 1440x900_light before: Voice is the plain line "Chosen for you", Music Auto / Off, no Mood row SOUND Narration language Auto English Español Français Suomi Voice Chosen for you Music Au
+PASS 1440x900_light before: no page errors 
+PASS 1440x900_light closed: nothing above moved (language, voice row and music row sit where they sat; the voice row has the same height) {"before":{"language":"1307,49,113,44","voice":"1040,93,380,44","music":"1040,149,380,69"},"after":{"language":"1307,49,113,44","voice":"1040,93,380,44","music":"1040,149,380,69"}}
+PASS 1440x900_light closed: two rows that open (Voice, Mood), both collapsed, no list, still one dialog 
+PASS 1440x900_light closed: no sample was fetched before a list was opened 
+PASS 1440x900_light voice: Enter opens the row in place (aria-expanded, a visible focus ring on the row, no new dialog) 
+PASS 1440x900_light voice: "Chosen for you" first and selected, then the three English voices Chosen for you|Ruth|Matthew|Amy
+PASS 1440x900_light voice: opening the list fetched its three samples once (they then play from memory) /previews/voice/en/Ruth.mp3,/previews/voice/en/Matthew.mp3,/previews/voice/en/Amy.mp3
+PASS 1440x900_light voice: arrow keys move, Space chooses (Matthew); the closed value follows 
+PASS 1440x900_light voice: every target is 44 pt or more 
+PASS 1440x900_light voice: the sample plays (the button becomes Stop, pressed, named) 
+PASS 1440x900_light voice: starting another sample stops the first (one at a time) 
+PASS 1440x900_light voice: the same button stops it 
+PASS 1440x900_light voice: with the connection gone the sample still plays (kept in memory when the list opened) 
+PASS 1440x900_light voice: text contrast 4.5:1 or more 
+PASS 1440x900_light voice: all text 14 px or more 
+PASS 1440x900_light voice: no horizontal scroll 
+PASS 1440x900_light voice: closing the row removes the list and keeps the choice 
+PASS 1440x900_light mood: seven moods, Any selected, no track list yet 
+PASS 1440x900_light mood: Warm shows its tracks, "Chosen for you" first (7 tracks) Chosen for you|Soft piano, memory|Lo-fi evening|Acoustic warm|Mediterranean sun|Jazz cafe|Electro chill|Bossa nova, sunn
+PASS 1440x900_light mood: choosing a track; the closed value reads "Warm · Jazz cafe" 
+PASS 1440x900_light mood: a track sample plays 
+PASS 1440x900_light mood: every target is 44 pt or more 
+PASS 1440x900_light mood: text contrast 4.5:1 or more 
+PASS 1440x900_light mood: no horizontal scroll 
+PASS 1440x900_light mood: Music Off hides the row, Auto brings it back with the choice kept 
+PASS 1440x900_light summary: the chip says 2 changed (voice, music) Landscape · 4 min 2 changed
+PASS 1440x900_light request: Create sends voice, music_mood and music_track (and no music: off) {"v":"Matthew","m":"warm","t":"jazz-cafe","paths":""}
+PASS 1440x900_light after: no page errors 
+PASS 390x844_dark before: Voice is the plain line "Chosen for you", Music Auto / Off, no Mood row SOUND Narration language Auto English Español Français Suomi Voice Chosen for you Music Au
+PASS 390x844_dark before: no page errors 
+PASS 390x844_dark closed: nothing above moved (language, voice row and music row sit where they sat; the voice row has the same height) {"before":{"language":"257,49,113,44","voice":"20,93,350,44","music":"20,149,350,69"},"after":{"language":"257,49,113,44","voice":"20,93,350,44","music":"20,149,350,69"}}
+PASS 390x844_dark closed: two rows that open (Voice, Mood), both collapsed, no list, still one dialog 
+PASS 390x844_dark closed: no sample was fetched before a list was opened 
+PASS 390x844_dark voice: Enter opens the row in place (aria-expanded, a visible focus ring on the row, no new dialog) 
+PASS 390x844_dark voice: "Chosen for you" first and selected, then the three English voices Chosen for you|Ruth|Matthew|Amy
+PASS 390x844_dark voice: opening the list fetched its three samples once (they then play from memory) /previews/voice/en/Ruth.mp3,/previews/voice/en/Matthew.mp3,/previews/voice/en/Amy.mp3
+PASS 390x844_dark voice: arrow keys move, Space chooses (Matthew); the closed value follows 
+PASS 390x844_dark voice: every target is 44 pt or more 
+PASS 390x844_dark voice: the sample plays (the button becomes Stop, pressed, named) 
+PASS 390x844_dark voice: starting another sample stops the first (one at a time) 
+PASS 390x844_dark voice: the same button stops it 
+PASS 390x844_dark voice: with the connection gone the sample still plays (kept in memory when the list opened) 
+PASS 390x844_dark voice: text contrast 4.5:1 or more 
+PASS 390x844_dark voice: all text 14 px or more 
+PASS 390x844_dark voice: no horizontal scroll 
+PASS 390x844_dark voice: closing the row removes the list and keeps the choice 
+PASS 390x844_dark mood: seven moods, Any selected, no track list yet 
+PASS 390x844_dark mood: Warm shows its tracks, "Chosen for you" first (7 tracks) Chosen for you|Soft piano, memory|Lo-fi evening|Acoustic warm|Mediterranean sun|Jazz cafe|Electro chill|Bossa nova, sunn
+PASS 390x844_dark mood: choosing a track; the closed value reads "Warm · Jazz cafe" 
+PASS 390x844_dark mood: a track sample plays 
+PASS 390x844_dark mood: every target is 44 pt or more 
+PASS 390x844_dark mood: text contrast 4.5:1 or more 
+PASS 390x844_dark mood: no horizontal scroll 
+PASS 390x844_dark mood: Music Off hides the row, Auto brings it back with the choice kept 
+PASS 390x844_dark summary: the chip says 2 changed (voice, music) Landscape · 4 min 2 changed
+PASS 390x844_dark request: Create sends voice, music_mood and music_track (and no music: off) {"v":"Matthew","m":"warm","t":"jazz-cafe","paths":""}
+PASS 390x844_dark after: no page errors 
+PASS 1440x900_dark before: Voice is the plain line "Chosen for you", Music Auto / Off, no Mood row SOUND Narration language Auto English Español Français Suomi Voice Chosen for you Music Au
+PASS 1440x900_dark before: no page errors 
+PASS 1440x900_dark closed: nothing above moved (language, voice row and music row sit where they sat; the voice row has the same height) {"before":{"language":"1307,49,113,44","voice":"1040,93,380,44","music":"1040,149,380,69"},"after":{"language":"1307,49,113,44","voice":"1040,93,380,44","music":"1040,149,380,69"}}
+PASS 1440x900_dark closed: two rows that open (Voice, Mood), both collapsed, no list, still one dialog 
+PASS 1440x900_dark closed: no sample was fetched before a list was opened 
+PASS 1440x900_dark voice: Enter opens the row in place (aria-expanded, a visible focus ring on the row, no new dialog) 
+PASS 1440x900_dark voice: "Chosen for you" first and selected, then the three English voices Chosen for you|Ruth|Matthew|Amy
+PASS 1440x900_dark voice: opening the list fetched its three samples once (they then play from memory) /previews/voice/en/Ruth.mp3,/previews/voice/en/Matthew.mp3,/previews/voice/en/Amy.mp3
+PASS 1440x900_dark voice: arrow keys move, Space chooses (Matthew); the closed value follows 
+PASS 1440x900_dark voice: every target is 44 pt or more 
+PASS 1440x900_dark voice: the sample plays (the button becomes Stop, pressed, named) 
+PASS 1440x900_dark voice: starting another sample stops the first (one at a time) 
+PASS 1440x900_dark voice: the same button stops it 
+PASS 1440x900_dark voice: with the connection gone the sample still plays (kept in memory when the list opened) 
+PASS 1440x900_dark voice: text contrast 4.5:1 or more 
+PASS 1440x900_dark voice: all text 14 px or more 
+PASS 1440x900_dark voice: no horizontal scroll 
+PASS 1440x900_dark voice: closing the row removes the list and keeps the choice 
+PASS 1440x900_dark mood: seven moods, Any selected, no track list yet 
+PASS 1440x900_dark mood: Warm shows its tracks, "Chosen for you" first (7 tracks) Chosen for you|Soft piano, memory|Lo-fi evening|Acoustic warm|Mediterranean sun|Jazz cafe|Electro chill|Bossa nova, sunn
+PASS 1440x900_dark mood: choosing a track; the closed value reads "Warm · Jazz cafe" 
+PASS 1440x900_dark mood: a track sample plays 
+PASS 1440x900_dark mood: every target is 44 pt or more 
+PASS 1440x900_dark mood: text contrast 4.5:1 or more 
+PASS 1440x900_dark mood: no horizontal scroll 
+PASS 1440x900_dark mood: Music Off hides the row, Auto brings it back with the choice kept 
+PASS 1440x900_dark summary: the chip says 2 changed (voice, music) Landscape · 4 min 2 changed
+PASS 1440x900_dark request: Create sends voice, music_mood and music_track (and no music: off) {"v":"Matthew","m":"warm","t":"jazz-cafe","paths":""}
+PASS 1440x900_dark after: no page errors 
+PASS error: a sample that cannot be played says so in the line under the list (a polite live region), the other samples still work This sample could not be played.
+PASS error: after it, another sample plays and the line goes back to the hint 
+PASS Spanish: the Spanish voices, every string translated Voz Elegida por nosotros Elegida por nosotros Lupe Mujer · Latinoamérica Carlos Hombre · Latinoamérica Sergio Hombre · España Voces para videos en Español. Si t
+PASS Spanish: the sample button is named in Spanish 
+PASS Spanish: no horizontal scroll with both rows open 
+PASS language: choosing French in the form lists the French voices and forgets the Spanish one Elegida por nosotros|Ambre|Florian|Gabrielle
+PASS language: Finnish has one voice, so the row is the plain line again (no button, no list) 
+PASS large text (200 %): no horizontal scroll and no text cut off cut 0 
+PASS hint (en): the dismiss button is on one line and 44 pt high (it was on 1 line with the earlier rule) now 1 line, 54x44
+PASS hint (es): the dismiss button is on one line and 44 pt high (it was on 1 line with the earlier rule) now 1 line, 86x44
+PASS blocked link (light): the card holds the focus and shows at most a 1 px hairline (it was a 3 px ring) {"focused":true,"visible":true,"width":1,"style":"solid"}
+PASS blocked link (light): the next Tab is the remove button, with the app's usual 3 px ring {"tag":"BUTTON","w":3,"s":"solid"}
+PASS blocked link (dark): the card holds the focus and shows at most a 1 px hairline (it was a 3 px ring) {"focused":true,"visible":true,"width":1,"style":"solid"}
+PASS blocked link (dark): the next Tab is the remove button, with the app's usual 3 px ring {"tag":"BUTTON","w":3,"s":"solid"}
+
+130 of 130 checks passed
