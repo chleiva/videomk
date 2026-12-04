@@ -1,0 +1,97 @@
+{
+ "auto": {
+  "credits": 30,
+  "keys": [
+   "allowed",
+   "attachments",
+   "balance",
+   "breakdown",
+   "capacity",
+   "credit_scale",
+   "credits",
+   "credits_lines",
+   "credits_parts",
+   "credits_rounding",
+   "enough",
+   "eta_model"
+  ],
+  "status": 200
+ },
+ "brand_get": {
+  "brand": {
+   "exists": false,
+   "has_logo": false
+  },
+  "keys": [
+   "brand",
+   "capabilities"
+  ],
+  "status": 200
+ },
+ "no_backdrop": {
+  "credits": 30,
+  "keys": [
+   "allowed",
+   "attachments",
+   "balance",
+   "breakdown",
+   "capacity",
+   "credit_scale",
+   "credits",
+   "credits_lines",
+   "credits_parts",
+   "credits_rounding",
+   "enough",
+   "eta_model"
+  ],
+  "status": 200
+ },
+ "office_bright": {
+  "credits": 30,
+  "keys": [
+   "allowed",
+   "attachments",
+   "balance",
+   "breakdown",
+   "capacity",
+   "credit_scale",
+   "credits",
+   "credits_lines",
+   "credits_parts",
+   "credits_rounding",
+   "enough",
+   "eta_model"
+  ],
+  "status": 200
+ },
+ "own_picture": {
+  "answer": {
+   "message": "'backdrop' must be one of: auto, office_bright, meeting_glass, home_office_cosy, coworking_loft, studio_neutral"
+  },
+  "status": 400
+ },
+ "studio_neutral_object": {
+  "credits": 30,
+  "keys": [
+   "allowed",
+   "attachments",
+   "balance",
+   "breakdown",
+   "capacity",
+   "credit_scale",
+   "credits",
+   "credits_lines",
+   "credits_parts",
+   "credits_rounding",
+   "enough",
+   "eta_model"
+  ],
+  "status": 200
+ },
+ "unknown_beach": {
+  "answer": {
+   "message": "'backdrop' must be one of: auto, office_bright, meeting_glass, home_office_cosy, coworking_loft, studio_neutral, or {\"id\": \"custom\", \"media\": \"<picture id>\", \"from\": \"upload\" | \"library\"}"
+  },
+  "status": 400
+ }
+}

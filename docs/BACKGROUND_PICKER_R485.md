@@ -2,7 +2,7 @@
 
 Owner, 3 Dec 2026: "In the UI, people can select characters; people should be able to select also the backgrounds, and it could be a custom background as well."
 
-Status (4 Dec 2026): code on main for the back end, the web app, iOS and Android. **Nothing deployed by this work**: QA gets it with the next QA back-end deploy; the web app has no hosted QA site (it is run locally against QA); the mobile apps were not built. Spend: USD 0 (no model, speech, image or render-service call).
+Status: **live in production on 4 Dec 2026, commit `b1c0d34c`** (R488, `docs/BACKGROUND_LIVE_R488.md`): back end deployed, `stage_background_on` true in production, web app published. "My own picture" stays off on every stage (`custom_background_on`; its price line is not settled). On QA the picker is on by the stage default. The mobile apps carry the code but were not built. Spend: USD 0 (no model, speech, image or render-service call).
 
 ## 1. What the creator can choose today (found in the code)
 

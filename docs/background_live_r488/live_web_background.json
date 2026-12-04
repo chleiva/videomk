@@ -1,0 +1,215 @@
+{
+ "laptop": {
+  "url": "/new",
+  "noticeDismissed": true,
+  "pill": {
+   "text": "Background",
+   "label": "Background: Automatic"
+  },
+  "tiles": [
+   {
+    "id": "auto",
+    "text": "AutomaticWe choose a place that fits the topic.",
+    "checked": "true",
+    "img": false
+   },
+   {
+    "id": "office_bright",
+    "text": "Office",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "meeting_glass",
+    "text": "Glass meeting room",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "home_office_cosy",
+    "text": "Home office",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "coworking_loft",
+    "text": "Loft",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "studio_neutral",
+    "text": "Studio",
+    "checked": "false",
+    "img": true
+   }
+  ],
+  "ownPictureShown": false,
+  "checkedAfter": [
+   "office_bright"
+  ],
+  "preview": {
+   "aspect": "16:9",
+   "w": 720,
+   "h": 279
+  },
+  "pillAfter": "Office",
+  "sidewaysScroll": 0,
+  "quotes": [
+   {
+    "status": 200,
+    "backdrop": null,
+    "has_backdrop_key": false
+   },
+   {
+    "status": 200,
+    "backdrop": "office_bright",
+    "has_backdrop_key": true
+   }
+  ],
+  "blockedNonGet": [],
+  "consoleErrors": []
+ },
+ "phone": {
+  "url": "/new",
+  "noticeDismissed": true,
+  "pill": {
+   "text": "Background",
+   "label": "Background: Automatic"
+  },
+  "tiles": [
+   {
+    "id": "auto",
+    "text": "AutomaticWe choose a place that fits the topic.",
+    "checked": "true",
+    "img": false
+   },
+   {
+    "id": "office_bright",
+    "text": "Office",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "meeting_glass",
+    "text": "Glass meeting room",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "home_office_cosy",
+    "text": "Home office",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "coworking_loft",
+    "text": "Loft",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "studio_neutral",
+    "text": "Studio",
+    "checked": "false",
+    "img": true
+   }
+  ],
+  "ownPictureShown": false,
+  "checkedAfter": [
+   "office_bright"
+  ],
+  "preview": {
+   "aspect": "16:9",
+   "w": 353,
+   "h": 244
+  },
+  "pillAfter": "Office",
+  "sidewaysScroll": 0,
+  "quotes": [
+   {
+    "status": 200,
+    "backdrop": null,
+    "has_backdrop_key": false
+   },
+   {
+    "status": 200,
+    "backdrop": "office_bright",
+    "has_backdrop_key": true
+   }
+  ],
+  "blockedNonGet": [],
+  "consoleErrors": []
+ },
+ "phone_es": {
+  "url": "/new",
+  "noticeDismissed": true,
+  "pill": {
+   "text": "Fondo",
+   "label": "Fondo: Automático"
+  },
+  "tiles": [
+   {
+    "id": "auto",
+    "text": "AutomáticoElegimos un lugar que encaje con el tema.",
+    "checked": "true",
+    "img": false
+   },
+   {
+    "id": "office_bright",
+    "text": "Oficina",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "meeting_glass",
+    "text": "Sala de reuniones acristalada",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "home_office_cosy",
+    "text": "Oficina en casa",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "coworking_loft",
+    "text": "Loft",
+    "checked": "false",
+    "img": true
+   },
+   {
+    "id": "studio_neutral",
+    "text": "Estudio",
+    "checked": "false",
+    "img": true
+   }
+  ],
+  "ownPictureShown": false,
+  "checkedAfter": [
+   "office_bright"
+  ],
+  "preview": {
+   "aspect": "16:9",
+   "w": 353,
+   "h": 244
+  },
+  "pillAfter": "Oficina",
+  "sidewaysScroll": 0,
+  "quotes": [
+   {
+    "status": 200,
+    "backdrop": null,
+    "has_backdrop_key": false
+   },
+   {
+    "status": 200,
+    "backdrop": "office_bright",
+    "has_backdrop_key": true
+   }
+  ],
+  "blockedNonGet": [],
+  "consoleErrors": []
+ }
+}

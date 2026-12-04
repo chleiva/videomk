@@ -1,0 +1,338 @@
+{
+ "en": {
+  "backdrop": {
+   "auto": {
+    "label": "Automatic",
+    "note": "We choose a place that fits the topic."
+   },
+   "available": true,
+   "custom": {
+    "available": false,
+    "counts_as_attachment": true,
+    "label": "My own picture",
+    "max_bytes": 10000000,
+    "min_short_side": 360,
+    "note": "Your picture is shown whole, never cut or stretched. It counts as one of your attached pictures.",
+    "safe": 0.88,
+    "soft_short_side": 720
+   },
+   "default": "auto",
+   "extra_credits": 0,
+   "options": [
+    {
+     "id": "office_bright",
+     "label": "Office",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "meeting_glass",
+     "label": "Glass meeting room",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "home_office_cosy",
+     "label": "Home office",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "coworking_loft",
+     "label": "Loft",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "studio_neutral",
+     "label": "Studio",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    }
+   ],
+   "param": "backdrop",
+   "stage_shapes": [
+    "16:9",
+    "1:1",
+    "4:5",
+    "9:16"
+   ],
+   "title": "Background"
+  },
+  "brand": {
+   "credits": 0,
+   "default_on": false,
+   "exists": false
+  },
+  "bytes": 279971,
+  "cast_members": [
+   "ines",
+   "david",
+   "priya",
+   "mateo",
+   "fox",
+   "owl",
+   "bear",
+   "cat",
+   "parrot",
+   "turtle",
+   "amara",
+   "elena",
+   "daniel",
+   "kenji",
+   "samuel"
+  ],
+  "looks_keys": [
+   "backdrop",
+   "backgrounds",
+   "cast",
+   "ingredients",
+   "look",
+   "looks_with_media",
+   "presenter",
+   "sketch_style",
+   "style"
+  ],
+  "sha256_without_backdrop_and_brand": "9a9e972b7e039d20",
+  "status": 200,
+  "top_keys": [
+   "ai_consent",
+   "aspects",
+   "brand",
+   "can_upgrade",
+   "consents",
+   "cutout",
+   "deck",
+   "dictation",
+   "documents",
+   "dub",
+   "experimental",
+   "first_video",
+   "free",
+   "free_creation",
+   "intake",
+   "languages",
+   "layout",
+   "lengths",
+   "long_video",
+   "looks",
+   "looks_with_media",
+   "max_photos",
+   "motion_style",
+   "music",
+   "paste_to_file_chars",
+   "plan",
+   "plan_max_photos",
+   "platforms",
+   "pricing",
+   "prompt_max_chars",
+   "purchases",
+   "quote",
+   "resolutions",
+   "soften",
+   "templates",
+   "upload_allowance",
+   "upload_optimise",
+   "usage",
+   "video_recovery",
+   "video_upload",
+   "visual_style",
+   "voice",
+   "voice_polish",
+   "watermark"
+  ]
+ },
+ "es": {
+  "backdrop": {
+   "auto": {
+    "label": "Automático",
+    "note": "Elegimos un lugar que encaje con el tema."
+   },
+   "available": true,
+   "custom": {
+    "available": false,
+    "counts_as_attachment": true,
+    "label": "Mi propia imagen",
+    "max_bytes": 10000000,
+    "min_short_side": 360,
+    "note": "Tu imagen se muestra entera, nunca recortada ni estirada. Cuenta como una de tus imágenes adjuntas.",
+    "safe": 0.88,
+    "soft_short_side": 720
+   },
+   "default": "auto",
+   "extra_credits": 0,
+   "options": [
+    {
+     "id": "office_bright",
+     "label": "Oficina",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "meeting_glass",
+     "label": "Sala de reuniones acristalada",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "home_office_cosy",
+     "label": "Oficina en casa",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "coworking_loft",
+     "label": "Loft",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    },
+    {
+     "id": "studio_neutral",
+     "label": "Estudio",
+     "thumbnails": [
+      "16:9",
+      "1:1",
+      "4:5",
+      "9:16"
+     ],
+     "thumbnails_are_pictures": true
+    }
+   ],
+   "param": "backdrop",
+   "stage_shapes": [
+    "16:9",
+    "1:1",
+    "4:5",
+    "9:16"
+   ],
+   "title": "Fondo"
+  },
+  "brand": {
+   "credits": 0,
+   "default_on": false,
+   "exists": false
+  },
+  "bytes": 281313,
+  "cast_members": [
+   "ines",
+   "david",
+   "priya",
+   "mateo",
+   "fox",
+   "owl",
+   "bear",
+   "cat",
+   "parrot",
+   "turtle",
+   "amara",
+   "elena",
+   "daniel",
+   "kenji",
+   "samuel"
+  ],
+  "looks_keys": [
+   "backdrop",
+   "backgrounds",
+   "cast",
+   "ingredients",
+   "look",
+   "looks_with_media",
+   "presenter",
+   "sketch_style",
+   "style"
+  ],
+  "sha256_without_backdrop_and_brand": "611253a071fd993c",
+  "status": 200,
+  "top_keys": [
+   "ai_consent",
+   "aspects",
+   "brand",
+   "can_upgrade",
+   "consents",
+   "cutout",
+   "deck",
+   "dictation",
+   "documents",
+   "dub",
+   "experimental",
+   "first_video",
+   "free",
+   "free_creation",
+   "intake",
+   "languages",
+   "layout",
+   "lengths",
+   "long_video",
+   "looks",
+   "looks_with_media",
+   "max_photos",
+   "motion_style",
+   "music",
+   "paste_to_file_chars",
+   "plan",
+   "plan_max_photos",
+   "platforms",
+   "pricing",
+   "prompt_max_chars",
+   "purchases",
+   "quote",
+   "resolutions",
+   "soften",
+   "templates",
+   "upload_allowance",
+   "upload_optimise",
+   "usage",
+   "video_recovery",
+   "video_upload",
+   "visual_style",
+   "voice",
+   "voice_polish",
+   "watermark"
+  ]
+ }
+}
