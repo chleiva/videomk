@@ -87,6 +87,7 @@ export function PlansView(p: ViewProps) {
                 <label key={i} className="check"><input type="checkbox" checked={p.ticked[i] === true} onChange={(e) => p.onTick(i, e.target.checked)} /><span>{b}</span></label>
               ))}
               {!ready && <p className="caption" id="plan-tick-hint">{t("wallet.pay_tick_both")}</p>}
+              <p className="caption" data-testid="plan-tax-note">{t("wallet.pay_tax_note")}</p>
               <p className="caption">{t("wallet.pay_renewal")}</p>
               <button type="button" className="btn btn-primary" disabled={!ready || p.busy !== ""} aria-describedby={ready ? undefined : "plan-tick-hint"} onClick={p.onCheckout}>
                 {p.busy === "checkout" ? t("wallet.pay_continue_busy") : t("wallet.pay_continue")}

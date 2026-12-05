@@ -5,7 +5,7 @@ import { EXPERIMENTAL, WITHDRAW_DAYS } from "./facts";
 // Publicado el 1 de diciembre de 2026 (R310, registro de cambios en docs/LEGAL_PUBLISHED_2026-12-01.md; misma estructura y mismas cifras que refunds.ts; el inglés prevalece).
 export function esRefunds(): LegalContent {
 	const glance = [
-		"Los planes de pago se venden en Android a través de Google Play; las compras en la web y en iPhone todavía no están disponibles. Las reglas de compra de esta página se aplican a toda compra; la sección 1 se aplica hoy.",
+		"Los planes de pago se venden en Android a través de Google Play y en nuestro sitio web con tarjeta a través de Stripe; las compras en iPhone todavía no están disponibles. Las reglas de compra de esta página se aplican a toda compra.",
 		"Dónde compraste decide quién te reembolsa. Una compra en una tienda de aplicaciones la reembolsa la tienda. Una compra en nuestro sitio web la reembolsamos nosotros.",
 		`En nuestro sitio web puedes pedir el reembolso completo de los créditos que no hayas usado en un plazo de ${WITHDRAW_DAYS} días desde la compra, en cualquier país.`,
 		"Los créditos que ya se usaron en videos no se reembolsan, salvo que lo diga la ley o que el servicio no haya funcionado.",
@@ -24,7 +24,8 @@ export function esRefunds(): LegalContent {
 			"Si la tienda reembolsa tu compra, retiramos de tu cuenta los créditos sin usar o el plan en cuanto la tienda nos lo comunica. Si algo salió mal con una compra, escríbenos y te ayudaremos."] },
 		{ title: "Compras en nuestro sitio web", paras: [
 			`Puedes pedir el reembolso completo de los créditos que no hayas usado en un plazo de ${WITHDRAW_DAYS} días desde la compra, en cualquier país, desde la página Plan del sitio web o en ${CONTACT_EMAIL}. Los créditos ya usados no se reembolsan, salvo que la ley diga otra cosa o que el servicio no haya funcionado.`,
-			"Si cancelas un plan, sigue activo hasta el final del periodo que pagaste y no se renueva. Cancela en la página Plan del sitio web.",
+			"Si cancelas un plan, sigue activo hasta el final del periodo que pagaste y no se renueva. Cancela en el portal de facturación: el botón Gestionar suscripción de la página Plan del sitio web.",
+			"En el sitio web pagas con tarjeta en la página de pago alojada por Stripe. Stripe es el vendedor registrado y se ocupa de los impuestos; los precios mostrados incluyen impuestos. Revisamos cada solicitud de reembolso y respondemos por correo.",
 			"El reembolso vuelve al medio de pago que usaste. Lo que tarda en aparecer depende de tu banco o de la empresa de tu tarjeta."] },
 		{ title: "Tu derecho de desistimiento (Reino Unido y UE)", paras: [
 			`Si vives en el Reino Unido o en la UE, normalmente tienes derecho a desistir de una compra en línea en un plazo de ${WITHDRAW_DAYS} días sin dar ningún motivo. En el caso de contenidos y servicios digitales, ese derecho termina cuando hemos empezado a prestarlos si pediste que empezáramos de inmediato y entendiste que perderías el derecho.`,
@@ -40,7 +41,7 @@ export function esRefunds(): LegalContent {
 			"Si un pago se disputa con tu banco y la disputa se pierde, se aplican las mismas reglas. Si un reembolso o una disputa se revierte a tu favor, devolvemos lo que retiramos.",
 			"Pedir reembolsos repetidos después de usar los créditos puede llevarnos a revisar la cuenta y a pausar las compras o la creación de videos mientras lo hacemos."] },
 		{ title: "Cancelar un plan", paras: [
-			"Cancelas donde compraste: en los ajustes de suscripciones de tu cuenta de la tienda si compraste en una tienda, o en la página Plan del sitio web si compraste en el sitio web. Cancelar detiene la siguiente renovación. No hay reembolso por el resto de un periodo que ya has pagado, salvo lo que diga esta política o la ley. Eliminar tu cuenta o la app no cancela una suscripción comprada en una tienda."] },
+			"Cancelas donde compraste: en los ajustes de suscripciones de tu cuenta de la tienda si compraste en una tienda, o en el portal de facturación (Gestionar suscripción, en la página Plan del sitio web) si compraste en el sitio web. Cancelar detiene la siguiente renovación. No hay reembolso por el resto de un periodo que ya has pagado, salvo lo que diga esta política o la ley. Eliminar tu cuenta o la app no cancela una suscripción comprada en una tienda."] },
 		{ title: "Tus derechos legales", paras: [
 			"Nada de esta página te quita los derechos que te da la ley como consumidor, incluido cualquier derecho a un reembolso o a cancelar dentro de un plazo determinado."] },
 		{ title: "Cómo pedirlo", paras: [

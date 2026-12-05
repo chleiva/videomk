@@ -24,16 +24,16 @@ BOXES: List[Dict[str, Dict[str, str]]] = [
 REFUND_POLICY = {
     "en": ("Web purchases: you can ask for a full refund of credits you have not used within 14 days of buying, in any country, from the Plan page or at hello@videomk.com. "
            "Credits already used are not refunded, except where the law says otherwise or the service did not work. If you cancel a plan, it stays active until the end of the period you paid for and does not renew. "
-           "Purchases made in the App Store or Google Play are refunded by Apple or Google under their rules: use your store's order history. Credits from a refunded purchase are removed from your wallet when they are still unused."),
+           "Purchases made in the App Store or Google Play are refunded by Apple or Google under their rules: use your store's order history. Credits from a refunded purchase are removed from your wallet when they are still unused. On the web you pay by card through Stripe, the seller of record, which handles tax: the prices shown include tax. We review each refund request."),
     "es": ("Compras en la web: puedes pedir el reembolso completo de los créditos que no hayas usado dentro de los 14 días posteriores a la compra, en cualquier país, desde la página del plan o en hello@videomk.com. "
            "Los créditos ya usados no se reembolsan, salvo que la ley diga otra cosa o que el servicio no haya funcionado. Si cancelas un plan, sigue activo hasta el final del periodo que pagaste y no se renueva. "
-           "Las compras hechas en App Store o Google Play las reembolsan Apple o Google según sus reglas: usa el historial de pedidos de tu tienda. Los créditos de una compra reembolsada se quitan de tu monedero cuando aún no se han usado."),
+           "Las compras hechas en App Store o Google Play las reembolsan Apple o Google según sus reglas: usa el historial de pedidos de tu tienda. Los créditos de una compra reembolsada se quitan de tu monedero cuando aún no se han usado. En la web pagas con tarjeta a través de Stripe, el vendedor registrado, que se ocupa de los impuestos: los precios mostrados incluyen impuestos. Revisamos cada solicitud de reembolso."),
     "ko": ("웹 구매: 어느 국가에서든 구매 후 14일 이내에 사용하지 않은 크레딧의 전액 환불을 요금제 페이지 또는 hello@videomk.com에서 요청할 수 있습니다. "
            "이미 사용한 크레딧은 법률이 달리 정하는 경우나 서비스가 작동하지 않은 경우를 제외하고 환불되지 않습니다. 요금제를 해지하면 결제한 기간이 끝날 때까지 유지되며 갱신되지 않습니다. "
-           "App Store 또는 Google Play에서 한 구매는 Apple 또는 Google이 자체 규정에 따라 환불합니다. 스토어의 주문 내역을 이용해 주세요. 환불된 구매의 크레딧은 아직 사용하지 않은 경우 지갑에서 제거됩니다."),
+           "App Store 또는 Google Play에서 한 구매는 Apple 또는 Google이 자체 규정에 따라 환불합니다. 스토어의 주문 내역을 이용해 주세요. 환불된 구매의 크레딧은 아직 사용하지 않은 경우 지갑에서 제거됩니다. 웹에서는 판매자(seller of record)인 Stripe를 통해 카드로 결제하며 Stripe가 세금을 처리합니다. 표시된 가격에는 세금이 포함되어 있습니다. 환불 요청은 회사가 검토합니다."),
     "ja": ("ウェブでの購入：どの国からでも、購入から14日以内であれば、未使用のクレジットの全額返金をプランのページまたは hello@videomk.com から請求できます。"
            "すでに使用したクレジットは、法律で別段の定めがある場合またはサービスが機能しなかった場合を除き、返金されません。プランを解約した場合、支払済みの期間の終了まで有効で、更新はされません。"
-           "App StoreまたはGoogle Playでの購入は、AppleまたはGoogleが各社の規定に従って返金します。ストアの注文履歴をご利用ください。返金された購入のクレジットは、未使用の場合ウォレットから削除されます。"),
+           "App StoreまたはGoogle Playでの購入は、AppleまたはGoogleが各社の規定に従って返金します。ストアの注文履歴をご利用ください。返金された購入のクレジットは、未使用の場合ウォレットから削除されます。ウェブでは、販売者（seller of record）であるStripeを通じてカードで支払い、税金はStripeが処理します。表示される価格には税金が含まれます。返金のご請求は当社が審査します。"),
 }
 
 

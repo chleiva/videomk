@@ -31,6 +31,11 @@ describe("the plans page", () => {
     expect(m).toContain("Tick both boxes to continue."); expect(m).toContain("Renews automatically until you cancel");
     expect(m).toContain("Refund policy");
   });
+  it("says the prices include tax and that Stripe is the seller (web launch text), in all four languages", () => {
+    expect(html(<PlansView {...base()} />)).toContain("Prices include tax. You pay by card on Stripe");
+    for (const l of ["es", "ko", "ja"]) expect(translate("wallet.pay_tax_note", l)).not.toBe(translate("wallet.pay_tax_note", "en"));
+    expect(html(<PlansView {...base()} />)).not.toMatch(/minute/i);                  // credits are never described in minutes
+  });
   it("with both boxes ticked the pay button is on", () => {
     const m = html(<PlansView {...base({ ticked: [true, true] })} />);
     expect(m).toMatch(/<button type="button" class="btn btn-primary"[^>]*>Continue to payment<\/button>/); expect(m).not.toMatch(/disabled=""[^>]*>Continue to payment/);

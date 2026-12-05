@@ -398,6 +398,7 @@
  "wallet.pay_continue": "Continue to payment",
  "wallet.pay_continue_busy": "Opening payment...",
  "wallet.pay_renewal": "Renews automatically until you cancel. You can cancel any time in Manage subscription.",
+ "wallet.pay_tax_note": "Prices include tax. You pay by card on Stripe’s secure page; Stripe is the seller and handles the tax. We never see your card number.",
  "wallet.pay_refund_title": "Refund policy",
  "wallet.pay_withdraw": "Withdraw from this purchase",
  "wallet.pay_withdraw_until": "You can withdraw until {date}.",

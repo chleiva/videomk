@@ -398,6 +398,7 @@
  "wallet.pay_continue": "お支払いへ進む",
  "wallet.pay_continue_busy": "お支払い画面を開いています…",
  "wallet.pay_renewal": "解約するまで自動的に更新されます。「サブスクリプションを管理」からいつでも解約できます。",
+ "wallet.pay_tax_note": "価格には税金が含まれます。お支払いはStripeの安全なページでカードにて行います。販売者はStripeで、税金もStripeが処理します。カード番号を当社が見ることはありません。",
  "wallet.pay_refund_title": "返金ポリシー",
  "wallet.pay_withdraw": "この購入を撤回",
  "wallet.pay_withdraw_until": "{date}まで撤回できます。",

@@ -77,3 +77,23 @@ describe("retention facts", () => {
 		expect(ko).toMatch(/7일/); expect(ja).toMatch(/7日/);
 	});
 });
+
+// Web purchase launch text (5 Dec 2026): Stripe sells on the website as seller of record, prices include tax, iPhone stays "not available yet", no stale "not on sale" claims.
+describe("web purchase launch text", () => {
+	const flat = (c: LegalContent) => JSON.stringify(c);
+	it("Terms, Refunds and Privacy name Stripe as the seller on the website, in all four languages", () => {
+		for (const l of ["en", "es", "ko", "ja"] as const) {
+			expect(flat(getTerms(l)), `terms ${l}`).toMatch(/seller of record|vendedor registrado/);
+			expect(flat(getRefunds(l)), `refunds ${l}`).toMatch(/seller of record|vendedor registrado/);
+			expect(flat(getPrivacy(l)), `privacy ${l}`).toMatch(/seller of record|vendedor registrado/);
+			expect(flat(getPrivacy(l)), `privacy ${l}`).not.toMatch(/Nothing is on sale|nada a la venta|판매 중인 것이 없|販売しているものはない/);
+			expect(flat(getDelete(l)), `delete ${l}`).not.toMatch(/not on sale yet|todavía no están a la venta|아직 판매되지|まだ販売していない/);
+		}
+	});
+	it("iPhone purchases stay 'not available yet' and credits are never tied to minutes or weekly parts", () => {
+		expect(flat(getTerms("en"))).toMatch(/purchases on iPhone are not available yet/);
+		expect(flat(getTerms("en"))).not.toMatch(/web and on iPhone are not available|on the web and on iPhone/);
+		expect(flat(getTerms("en"))).toMatch(/released at the start of each month/);
+		expect(flat(getTerms("en"))).not.toMatch(/four weekly|weekly part/i);
+	});
+});

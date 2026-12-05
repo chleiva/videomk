@@ -9,7 +9,7 @@ import { koRefunds } from "./refunds.ko";
 // This page describes the website checkout too, so do not link it from the iPhone app (docs/LEGAL_SIGNOFF_2026-11-30.md).
 function en(): LegalContent {
 	const glance = [
-		"Paid plans are sold through Google Play on Android; purchases on the web and on iPhone are not available yet. The purchase rules on this page apply to every purchase; section 1 applies today.",
+		"Paid plans are sold through Google Play on Android and on our website by card through Stripe; purchases on iPhone are not available yet. The purchase rules on this page apply to every purchase.",
 		"Where you bought decides who refunds you. A purchase in an app store is refunded by the store. A purchase on our website is refunded by us.",
 		`On our website you can ask for a full refund of credits you have not used within ${WITHDRAW_DAYS} days of buying, in any country.`,
 		"Credits already used for videos are not refunded, except where the law says so or the service did not work.",
@@ -28,7 +28,8 @@ function en(): LegalContent {
 			"If the store refunds your purchase, we remove the unused credits or the plan from your account as soon as the store tells us. If something went wrong with a purchase, email us and we will help."] },
 		{ title: "Purchases on our website", paras: [
 			`You can ask for a full refund of credits you have not used within ${WITHDRAW_DAYS} days of buying, in any country, from the Plan page of the website or at ${CONTACT_EMAIL}. Credits already used are not refunded, except where the law says otherwise or the service did not work.`,
-			"If you cancel a plan, it stays active until the end of the period you paid for and does not renew. Cancel on the Plan page of the website.",
+			"If you cancel a plan, it stays active until the end of the period you paid for and does not renew. Cancel in the billing portal: the Manage subscription button on the Plan page of the website.",
+			"On the website you pay by card on Stripe’s hosted checkout page. Stripe is the seller of record and handles the tax; the prices shown include tax. We review every refund request and answer by email.",
 			"The refund goes back to the payment method you used. How long it takes to show up depends on your bank or card company."] },
 		{ title: "Your right to withdraw (UK and EU)", paras: [
 			`If you live in the UK or the EU you normally have the right to withdraw from an online purchase within ${WITHDRAW_DAYS} days without giving a reason. For digital content and services, that right ends once we have started providing them if you asked us to start at once and understood that you would lose the right.`,
@@ -44,7 +45,7 @@ function en(): LegalContent {
 			"If a payment is disputed with your bank and the dispute is lost, the same rules apply. If a refund or dispute is reversed in your favour, we put back what we removed.",
 			"Asking for repeated refunds after using the credits may lead us to review the account, and to pause purchases or video creation while we do."] },
 		{ title: "Cancelling a plan", paras: [
-			"You cancel where you bought: in your store account’s subscription settings for a store purchase, or on the Plan page of the website for a website purchase. Cancelling stops the next renewal. There is no refund for the rest of a period you have already paid for, except as this policy or the law says. Deleting your account or the app does not cancel a subscription bought in a store."] },
+			"You cancel where you bought: in your store account’s subscription settings for a store purchase, or in the billing portal (Manage subscription on the Plan page of the website) for a website purchase. Cancelling stops the next renewal. There is no refund for the rest of a period you have already paid for, except as this policy or the law says. Deleting your account or the app does not cancel a subscription bought in a store."] },
 		{ title: "Your legal rights", paras: [
 			"Nothing on this page takes away rights the law gives you as a consumer, including any right to a refund or to cancel within a set period."] },
 		{ title: "How to ask", paras: [

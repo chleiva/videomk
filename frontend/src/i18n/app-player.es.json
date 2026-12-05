@@ -398,6 +398,7 @@
  "wallet.pay_continue": "Continuar al pago",
  "wallet.pay_continue_busy": "Abriendo el pago...",
  "wallet.pay_renewal": "Se renueva automáticamente hasta que canceles. Puedes cancelar cuando quieras en Gestionar suscripción.",
+ "wallet.pay_tax_note": "Los precios incluyen impuestos. Pagas con tarjeta en la página segura de Stripe; Stripe es el vendedor y se ocupa de los impuestos. Nunca vemos el número de tu tarjeta.",
  "wallet.pay_refund_title": "Política de reembolso",
  "wallet.pay_withdraw": "Desistir de esta compra",
  "wallet.pay_withdraw_until": "Puedes desistir hasta el {date}.",

@@ -6,9 +6,9 @@ import { WITHDRAW_DAYS } from "./facts";
 export function esDelete(): LegalContent {
 	const glance = ["Lo más rápido es hacerlo en nuestras apps o en la app web (app.videomk.com): Ajustes, Eliminar cuenta.", "Si no puedes iniciar sesión, escríbenos desde el correo de tu cuenta y lo hacemos por ti.", "Al eliminar se borran tus videos, fotos, tu biblioteca Mi biblioteca, créditos, registros del plan e inicio de sesión. No se puede deshacer.", "Eliminar tu cuenta no cancela una suscripción comprada en una tienda de aplicaciones. Cancélala antes allí, o el cobro continuará.", "Algunas copias desaparecen solas según su propio plazo (hasta 90 días): consulta \"Lo que puede permanecer un tiempo\"."];
 	const sections = [
-		{ title: "Antes de eliminar", paras: ["Los planes de pago todavía no están a la venta. Los puntos sobre suscripciones y compras se aplican desde el día en que lo estén."], bullets: [
+		{ title: "Antes de eliminar", paras: ["Los puntos siguientes sobre suscripciones y compras se aplican a los planes de pago."], bullets: [
 			"Suscripciones compradas en una tienda de aplicaciones: no podemos cancelarlas por ti. Cancela antes la suscripción en tu cuenta de la tienda. Si no la cancelas, la tienda sigue cobrándote.",
-			"Suscripciones compradas en nuestro sitio web: cuando se elimina tu cuenta cancelamos la suscripción de inmediato, sin reembolso de la parte del periodo ya empezado.",
+			"Suscripciones compradas en nuestro sitio web: eliminar tu cuenta no cancela la suscripción. Cancélala antes en el portal de facturación (Gestionar suscripción, en la página Plan), o se seguirá cobrando a tu tarjeta.",
 			`Si compraste en nuestro sitio web en los últimos ${WITHDRAW_DAYS} días y quieres el reembolso de los créditos que no hayas usado, pídelo antes: al eliminar la cuenta se borran tus créditos y ya no podemos ver cuáles están sin usar. La Política de reembolsos y desistimiento explica cómo.`,
 			"Los créditos que te queden, gratuitos, del plan o comprados, se pierden al eliminar la cuenta. Úsalos antes si los quieres."] },
 		{ title: "Eliminar tu cuenta en nuestras apps o en el sitio web", bullets: [

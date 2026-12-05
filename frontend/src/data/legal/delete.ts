@@ -9,9 +9,9 @@ import { koDelete } from "./delete.ko";
 function en(): LegalContent {
 	const glance = ["The quickest way is in our apps or in the web app (app.videomk.com): Settings, Delete account.", "If you cannot sign in, email us from the address on your account and we do it for you.", "Deleting removes your videos, photos, My media library, credits, plan records and sign-in. It cannot be undone.", "Deleting your account does not cancel a subscription bought in an app store. Cancel it there first, or billing continues.", "A few copies disappear on their own timetable (up to 90 days): see \"What can remain for a while\"."];
 	const sections = [
-		{ title: "Before you delete", paras: ["Paid plans are not on sale yet. The points about subscriptions and purchases apply from the day they are."], bullets: [
+		{ title: "Before you delete", paras: ["The points below about subscriptions and purchases apply to paid plans."], bullets: [
 			"Subscriptions bought in an app store: we cannot cancel them for you. Cancel the subscription in your store account first. If you do not cancel, the store keeps charging you.",
-			"Subscriptions bought on our website: when your account is deleted we cancel the subscription at once, with no refund for the part of the period already started.",
+			"Subscriptions bought on our website: deleting your account does not cancel the subscription. Cancel it first in the billing portal (Manage subscription on the Plan page), or the card keeps being charged.",
 			`If you bought on our website in the last ${WITHDRAW_DAYS} days and want a refund of credits you have not used, ask first: deleting the account removes your credits, so we can no longer see what is unused. The Refund and withdrawal policy explains how.`,
 			"Credits you have left, free, plan or bought, are lost when the account is deleted. Use them first if you want them."] },
 		{ title: "Delete your account in our apps or on the website", bullets: [
