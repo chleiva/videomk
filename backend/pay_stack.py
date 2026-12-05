@@ -113,7 +113,8 @@ class PayStack(Stack):
         code = _lambda.Code.from_asset(bundle(bundle_dir))
         base_env = {"PLANS_ENABLED": "1", "PAY_TABLE": table.table_name, "PLANS_CONFIG_PARAM": main["plans_param"], "PAY_CATALOG_PARAM": catalog_param, "STRIPE_SECRET_NAME": secret_name, "GOOGLE_SECRET_NAME": google_secret,
                     **({"APPLE_SECRET_NAME": apple_secret, "APPLE_ENVIRONMENT": apple_env, **({"APPLE_ACCEPT_SANDBOX": "1"} if accept_sandbox else {})} if apple else {}),
-                    "HTTP_USER_AGENT": "videomk/1.0 (hello@videomk.com)", **stage_names.metric_env(stage)}
+                    "HTTP_USER_AGENT": "videomk/1.0 (hello@videomk.com)", **stage_names.metric_env(stage),
+                    "PLANS_PLAN_ABUSE_GUARD_DEFAULT": "0" if is_prod else "1", "PLANS_FIRST_CYCLE_WEEKLY_DEFAULT": "0" if is_prod else "1"}   # R548: the stage defaults of the plan-change knobs (the engine grants the credits here)
         engine_env = {"ENTITLEMENTS_TABLE": main["entitlements_table"], "WALLET_TABLE": main["wallet_table"]}   # ALLOW_UNLIMITED_ACCOUNTS and FLAGS_TABLE are NOT set: the pay stack never reads the flags table
 
         apple_layer = None

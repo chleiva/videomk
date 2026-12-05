@@ -26,7 +26,7 @@ import urllib.request
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from common import entitlements, pay_catalog, pay_engine as eng, pay_metrics
+from common import entitlements, pay_catalog, pay_engine as eng, pay_metrics, plans
 from common.pay_stripe import PayError
 
 logger = logging.getLogger()
@@ -358,6 +358,10 @@ def state_of(sub: Dict[str, Any], *, now: float) -> Tuple[str, Optional[int], Op
     cancel = sub.get("canceledStateContext") or {}
     if "replacementCancellation" in cancel:
         return "expired", min(expiry, int(now)) if expiry else int(now), None, False
+    if expiry is None and st in ("SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_CANCELED", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD") and plans.config().get("plan_abuse_guard_on"):
+        pay_metrics.emit("NoExpiry", dims={"channel": CHANNEL})   # R548: a live state without an end date would be a plan with no end (and a bundle every month): nothing is granted until Play answers with one
+        logger.warning("PAY_GOOGLE_NO_EXPIRY state=%s", st[:60])
+        return "pending", None, None, False
     auto = (item.get("autoRenewingPlan") or {}).get("autoRenewEnabled") is True
     if st == "SUBSCRIPTION_STATE_ACTIVE":
         return "active", expiry, None, auto

@@ -214,6 +214,26 @@ def _anchor_for(old: Optional[Dict[str, Any]], upd: SubUpdate) -> int:
     return int(upd.period_start)
 
 
+def _first_bundle_pct(upd: SubUpdate, prior: Optional[Dict[str, Any]]) -> Optional[int]:
+    """R548: an upgrade inside a paid month (a row that moves to a HIGHER plan, or a linked token that replaces a lower or unknown one) gets the first bundle of the new plan only in proportion to the part of the
+    billing period that is left, the share the store charges (Play CHARGE_PRORATED_PRICE, Apple and Stripe proration). 100 at a renewal-time change. None: not an upgrade (a renewal, a downgrade, a new purchase)."""
+    new_row = pay_catalog.sku(upd.sku)
+    if prior is None:
+        if not upd.replaces:
+            return None
+    else:
+        old_row = pay_catalog.sku(prior["sku"])
+        if prior["sku"] == upd.sku or not (old_row and new_row and pay_catalog.rank(new_row) > pay_catalog.rank(old_row)):
+            return None
+    if upd.period_end is None:
+        return None
+    length = int(upd.period_end) - int(upd.period_start)
+    if length <= 0:
+        return None
+    left = int(upd.period_end) - int(upd.change_at or upd.snapshot_at)
+    return max(0, min(100, (left * 100) // length))
+
+
 def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
     """Idempotent: the same snapshot twice, or an older one after a newer one, changes nothing. Returns what applies to the account afterwards."""
     now = time.time() if now is None else now
@@ -248,6 +268,16 @@ def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
     for k in ("refunded_order", "withdrawn_at", "refunded_minor"):   # kept across snapshots
         if (old or {}).get(k) is not None:
             item[k] = old[k]
+    cfg = plans.config()   # R548: decided once, when this subscription is first seen or changes to a higher plan (docs/PLAN_CHANGE_ABUSE_R548.md)
+    for k in ("first_pct", "first_cycle"):   # kept for the life of the subscription (the entitlement carries them to the wallet)
+        if (old or {}).get(k) is not None:
+            item[k] = old[k]
+    if cfg.get("plan_abuse_guard_on"):
+        pct = _first_bundle_pct(upd, old if old else predecessor)
+        if pct is not None:
+            item["first_pct"] = pct
+    if old is None and not upd.replaces and cfg.get("plan_first_cycle_weekly"):   # a NEW purchase (no linked token): its first month is released in weekly parts
+        item["first_cycle"] = True
     if upd.paid_at:
         item["last_paid_at"] = int(upd.paid_at)
     elif (old or {}).get("last_paid_at"):
@@ -338,7 +368,7 @@ def _write_live(user: str, sub: Dict[str, Any], ent: Optional[Dict[str, Any]], n
         return   # already exactly this: a replay writes nothing (and so never moves the anchor)
     until = _n(sub.get("period_end"))
     entitlements.set_plan(user, sub["plan"], until=until, interval=sub["interval"], source=sub["channel"], renews=bool(sub.get("renews")), anchor=int(sub["anchor"]), product_id=sub["sku"], now=now, by="pay",
-                          extra={"store_sub": sub["pk"], "env": sub.get("env")}, past_end_ok=True)
+                          extra={"store_sub": sub["pk"], "env": sub.get("env"), "first_pct": sub.get("first_pct"), "first_cycle": sub.get("first_cycle")}, past_end_ok=True)
     if state == "grace":
         entitlements.set_state(user, "grace", grace_until=_n(sub.get("grace_until")), now=now, by="pay")
 

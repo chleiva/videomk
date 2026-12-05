@@ -186,6 +186,9 @@ KNOBS: Dict[str, tuple] = {
     "past_due_grace_days": (7, "int", 0, 60),                    # R279: a card payment that fails keeps the plan this many days (state grace), then the plan is on hold
     "refund_strikes_review": (2, "int", 1, 100),                 # R279: refunds that found credits already spent: at this many the account is flagged for a person to look at
     "refund_strikes_pause": (3, "int", 1, 100),                  # R279: at this many the account is flagged for a pause (a person applies it: no function may write the flags table)
+    # ---- R548 (docs/PLAN_CHANGE_ABUSE_R548.md): plan changes may not give more credits than were paid for. None = the stage default (PLANS_PLAN_ABUSE_GUARD_DEFAULT / PLANS_FIRST_CYCLE_WEEKLY_DEFAULT: "1" on QA, "0" in production until the owner approves)
+    "plan_abuse_guard_on": (None, "bool", None, None),           # R548: (1) the first bundle after an upgrade inside a paid month is only the share of the month that is left (what Play charges is prorated the same way); (2) after a downgrade the plan credits of the higher plan above the new plan's cap are removed; (3) no new monthly bundle while a renewal payment is failing (grace). Off: today's behaviour
+    "plan_first_cycle_weekly": (None, "bool", None, None),       # R548: the FIRST month of a NEW purchase is released in four weekly parts even when plan_weekly_release is off (later months at once): a refund in the first days finds at most a quarter of the bundle spent
     # ---- R275 (docs/EXPERIMENTAL_FEATURES_2026-11-30.md): the looks that carry the "Experimental" label in the apps. Label only: nothing else changes (price, planner, flow)
     "speech_variant_lock": (False, "bool", None, None),          # R297 (30 Nov 2026): OFF by default. True: a Spanish video uses ONE variant (es-ES, es-MX or es-US) for every speaker, chosen from the whole cast (engine/voices.video_locale; docs/VOICE_LANGUAGE_2026-11-30.md). Off: who gets which voice is exactly what it always was (a third speaker in Spain may take an es-US voice). The language guard (a voice of another language is always repaired) does not depend on it
     "cutout_credits_per_minute": (10.0, "float", 0.0, 1000.0),   # R360 (owner rule R358: a paid path has its own credit line): the person cut-out (`edit.cutout` person or key) of a split video, ledger credits per STARTED output minute AT THE x10 REFERENCE SCALE (10 = 1 credit-minute); scaled with the ledger like the other knobs. Own line in the quote; returned when the cut-out falls back to the plain panel. 0 = free
@@ -492,6 +495,10 @@ def clean_config(raw: Any) -> Dict[str, Any]:
         out["animation_sets_on"] = os.environ.get("PLANS_ANIMATION_SETS_DEFAULT", "0") == "1"
     if out["scene_i18n_on"] is None:   # R447: the same, as a statement of its own (the stage default PLANS_SCENE_I18N_DEFAULT: "1" on QA, "0" in production)
         out["scene_i18n_on"] = os.environ.get("PLANS_SCENE_I18N_DEFAULT", "0") == "1"
+    if out["plan_abuse_guard_on"] is None:   # R548: the stage default (PLANS_PLAN_ABUSE_GUARD_DEFAULT: "1" on QA, "0" in production)
+        out["plan_abuse_guard_on"] = os.environ.get("PLANS_PLAN_ABUSE_GUARD_DEFAULT", "0") == "1"
+    if out["plan_first_cycle_weekly"] is None:   # R548: the same (PLANS_FIRST_CYCLE_WEEKLY_DEFAULT)
+        out["plan_first_cycle_weekly"] = os.environ.get("PLANS_FIRST_CYCLE_WEEKLY_DEFAULT", "0") == "1"
     if out["number_localise_on"] is None:   # R537: the same, as a statement of its own (the stage default PLANS_NUMBER_LOCALISE_DEFAULT: "1" on QA, "0" in production)
         out["number_localise_on"] = os.environ.get("PLANS_NUMBER_LOCALISE_DEFAULT", "0") == "1"
     if out["upload_optimise_on"] is None:   # R435: the same, as a statement of its own (the stage default PLANS_UPLOAD_OPTIMISE_DEFAULT: "1" on QA, "0" in production)

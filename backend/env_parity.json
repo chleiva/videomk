@@ -226,6 +226,20 @@
    "prod": "false",
    "decision": "align",
    "why": "CHANGES THE VIDEO (R537): THE NUMBERS-ON-SCREEN FLAG. On QA a number the planner wrote as free text (stat card, big word over a picture, chart and table labels, dates, kickers) is drawn in the video's language format ('1,2 km³' in German); in production it is drawn as the planner wrote it ('1.2 km³'). Turn on in production once it runs code that has R537: plans_admin.py config set number_localise_on true."
+  },
+  {
+   "key": "knob:plan_abuse_guard_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "MONEY, NOT THE VIDEO (R548, docs/PLAN_CHANGE_ABUSE_R548.md): plan changes may not give more credits than were paid for: the first bundle after an upgrade inside a paid month is only the share of the month that is left, the plan credits of a higher plan above the new plan's cap are removed after a downgrade, and no new bundle is issued while a renewal payment is failing. On QA from the start; in production OFF until the owner approves: plans_admin.py config set plan_abuse_guard_on true."
+  },
+  {
+   "key": "knob:plan_first_cycle_weekly",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "MONEY, NOT THE VIDEO (R548): the first month of a NEW purchase is released in four weekly parts (later months at once), so a refund in the first days finds at most a quarter of the bundle spent. On QA only; in production OFF until the owner approves: plans_admin.py config set plan_first_cycle_weekly true."
   }
  ]
 }

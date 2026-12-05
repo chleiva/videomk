@@ -153,7 +153,8 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
     p, anchor, tn = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now), _table().name
     if now < anchor:
         return 0
-    weekly = bool(plans.config()["plan_weekly_release"])
+    cfg = plans.config()
+    weekly, guard, first_weekly = bool(cfg["plan_weekly_release"]), bool(cfg["plan_abuse_guard_on"]), bool(cfg["plan_first_cycle_weekly"])   # R548: the guard and the first-cycle release (docs/PLAN_CHANGE_ABUSE_R548.md)
     k_now = 0
     while entitlements.add_months(anchor, k_now + 1) <= now:
         k_now += 1
@@ -167,9 +168,14 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
         month_ref = f"{base}{k:04d}"
         if month_ref in done:   # the whole month was released at once (weekly release off, or before it existed)
             continue
-        amounts = tranches(plans.scaled(p["credits_per_month"]))
+        if guard and ent.get("state") == "grace" and k == k_now and k >= 1:   # R548: the month that began at the renewal whose payment is failing gets no bundle until Play says it was paid (months before it still catch up)
+            continue
+        bundle = plans.scaled(p["credits_per_month"])
+        if guard and k == 0 and ent.get("first_pct") is not None:   # R548: the first bundle after an upgrade inside a paid month: the share of the period that is left
+            bundle = bundle * max(0, min(100, int(ent["first_pct"]))) // 100
+        amounts = tranches(bundle)
         todo = [j for j in range(TRANCHES) if f"{month_ref}#w{j}" not in done]
-        if weekly:   # only the weeks that have begun (and that were paid for): a wallet first read mid-cycle gets the elapsed weeks at once, the rest follow weekly
+        if weekly or (first_weekly and k == 0 and ent.get("first_cycle")):   # R548: the first month of a new purchase is weekly even when the release is off   # only the weeks that have begun (and that were paid for): a wallet first read mid-cycle gets the elapsed weeks at once, the rest follow weekly
             todo = [j for j in todo if tranche_start(anchor, k, j) <= now and not (ent.get("period_end") is not None and tranche_start(anchor, k, j) >= int(ent["period_end"]))]
             groups = [([j], f"{month_ref}#w{j}") for j in todo]
         else:       # switched back to the monthly bundle: what is left of this month, in one grant, and the month is marked done
@@ -189,7 +195,32 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
             except ClientError as e:
                 if not _cancelled(e):
                     raise
+    if guard:
+        _trim_higher_plan_credits(user_id, p, now)
     return granted
+
+
+def _trim_higher_plan_credits(user_id: str, p: Dict[str, Any], now: float) -> int:
+    """R548: after a downgrade (the account is on `p` and still holds plan credits of a HIGHER plan), what is above `p`'s cap is removed, taken from the higher plan's credits that live longest. Pro keeps up to 30
+    (300 in the app), so a Max month that was bought and left unspent does not turn into Max credits under a Pro plan. Idempotent; never touches the credits of `p` itself or lower. Returns how many were removed."""
+    live = [b for b in _live_buckets(user_id, now) if b["kind"] == "plan"]
+    higher = [b for b in live if int((plans.PLANS.get(b.get("plan")) or {}).get("rank", 0)) > int(p["rank"])]
+    if not higher:
+        return 0
+    excess = sum(int(b["remaining"]) for b in live) - plans.scaled(p["credits_cap"])
+    removed = 0
+    for b in sorted(higher, key=lambda b: (-int(b["expires_at"]), b["sk"])):
+        take = min(excess - removed, int(b["remaining"]))
+        if take <= 0:
+            break
+        try:
+            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = remaining - :t, trimmed = if_not_exists(trimmed, :z) + :t, trimmed_at = :n",
+                                 ConditionExpression="remaining >= :t", ExpressionAttributeValues={":t": take, ":z": 0, ":n": int(now)})
+            removed += take
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+    return removed
 
 
 TRANCHES = 4
@@ -209,13 +240,19 @@ def tranche_start(anchor: int, k: int, j: int) -> int:
 
 def next_plan_release(ent: Dict[str, Any], *, now: float) -> Dict[str, Any]:
     """What the apps show for a paid plan: when the next part of the bundle arrives and how many credits it holds ({} when there is nothing coming: a plan that ends, or release off)."""
-    if not ent.get("grants_credits") or not plans.config()["plan_weekly_release"]:
+    cfg = plans.config()
+    first_only = bool(cfg["plan_first_cycle_weekly"] and ent.get("first_cycle")) and not cfg["plan_weekly_release"]   # R548: weekly parts only in the first month of a new purchase
+    if not ent.get("grants_credits") or not (cfg["plan_weekly_release"] or first_only):
         return {}
     p, anchor = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now)
     amounts, k = tranches(plans.scaled(p["credits_per_month"])), 0
     while entitlements.add_months(anchor, k + 1) <= now:
         k += 1
+    if first_only and k > 0:
+        return {}
     for kk in (k, k + 1):
+        if first_only and kk > 0:
+            return {}
         for j in range(TRANCHES):
             at = tranche_start(anchor, kk, j)
             if at > now:

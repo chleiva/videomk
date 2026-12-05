@@ -60,7 +60,7 @@ def evaluate(item: Optional[Dict[str, Any]], *, now: Optional[float] = None, unl
     """Pure: the record (or None) -> what applies at `now`."""
     now = time.time() if now is None else now
     out: Dict[str, Any] = {"plan": "free", "state": "active", "source": None, "interval": None, "anchor": None, "period_start": None, "period_end": None, "grace_until": None,
-                           "renews": False, "product_id": None, "record_plan": None, "unlimited": bool(unlimited), "grants_credits": False}
+                           "renews": False, "product_id": None, "record_plan": None, "unlimited": bool(unlimited), "grants_credits": False, "first_pct": None, "first_cycle": False}
     if item and item.get("plan") in plans.PLANS and item.get("plan") != "free":
         state = item.get("state") if item.get("state") in STATES else "expired"
         end, grace = _num(item.get("period_end")), _num(item.get("grace_until"))
@@ -72,7 +72,8 @@ def evaluate(item: Optional[Dict[str, Any]], *, now: Optional[float] = None, unl
             else:
                 state = "expired"
         out.update({"record_plan": item["plan"], "state": state, "source": item.get("source"), "interval": item.get("interval"), "anchor": _num(item.get("anchor")),
-                    "period_start": _num(item.get("period_start")), "period_end": end, "grace_until": grace, "renews": bool(item.get("renews")), "product_id": item.get("product_id")})
+                    "period_start": _num(item.get("period_start")), "period_end": end, "grace_until": grace, "renews": bool(item.get("renews")), "product_id": item.get("product_id"),
+                    "first_pct": _num(item.get("first_pct")), "first_cycle": bool(item.get("first_cycle"))})   # R548: the share of the first bundle (an upgrade inside a paid month) and the first month of a new purchase
         if state in ("active", "grace"):
             out["plan"], out["grants_credits"] = item["plan"], True
     if out["plan"] != "max" and unlimited:   # staff and test accounts: every right, no plan credits (they are never charged)
