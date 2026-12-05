@@ -170,3 +170,11 @@ def test_the_live_key_still_needs_the_flag(tmp_path):
     key.write_text("rk_live_FAKEFAKE")
     with pytest.raises(SystemExit):
         setup.main(["--key-file", str(key), "--webhook-url", "https://x.example/h"])
+
+
+def test_the_update_never_names_the_price_own_usd_currency_again(pay):
+    # real Stripe lists the top-level currency (usd) inside currency_options; an update that repeats it is refused with 400 (seen on the first live run)
+    api, call = _api({"pro_monthly": {"usd": {"unit_amount": 2000, "tax_behavior": "inclusive"}}})
+    run(call, api, True)
+    up = next(w for w in api.writes() if w[1] == "/v1/prices/price_pro_monthly")
+    assert not any(k.startswith("currency_options[usd]") for k in up[2]) and up[2]["currency_options[gbp][unit_amount]"] == "1849"

@@ -70,7 +70,7 @@ def _fix_options(client, price, key, wanted, apply, tax, log):
         return
     log(f"price {key}: add " + ", ".join(f"{c.upper()} {m}" for c, m in sorted(add.items())) + (" (tax " + tax + ")" if apply else f" (tax {tax}; dry run)"))
     if apply:
-        keep = {c: {"unit_amount": int(v["unit_amount"]), "tax_behavior": v.get("tax_behavior") or tax} for c, v in have.items() if isinstance(v, dict) and v.get("unit_amount") is not None and c not in add}
+        keep = {c: {"unit_amount": int(v["unit_amount"]), "tax_behavior": v.get("tax_behavior") or tax} for c, v in have.items() if isinstance(v, dict) and v.get("unit_amount") is not None and c not in add and c != (price.get("currency") or "usd")}   # Stripe refuses an update that names the price's own (top-level) currency again
         client.post(f"/v1/prices/{price['id']}", {"currency_options": {**keep, **_option_params(add, tax)}}, f"setup-priceopt-{key}-" + "-".join(f"{c}{m}" for c, m in sorted(add.items())))
 
 
@@ -90,7 +90,7 @@ def _fix_product(client, plan, product_id, apply, log, seen):
             client.post(f"/v1/products/{product_id}", diff, f"setup-product-fix-{plan}-" + "-".join(sorted(diff)))
 
 
-def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None, secret_sink=None, fix_prices=False, log=print, price_options=None, option_tax="inclusive"):
+def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None, secret_sink=None, fix_prices=False, log=print, price_options=None, option_tax="inclusive", prices_only=False):
     steps = {"products": {}, "prices": {}, "portal": None, "webhook": None}
     prices_by_product = {}
     seen_products = set()
@@ -127,6 +127,8 @@ def run(client, *, webhook_url, apply, tax_behavior="exclusive", secret_out=None
                                                    **({"currency_options": _option_params(options[key], option_tax)} if options.get(key) else {})}, f"setup-price-{key}")
         steps["prices"][key] = price["id"]
         prices_by_product.setdefault(plan, {"product": steps["products"][plan], "prices": []})["prices"].append(price["id"])
+    if prices_only:   # only the prices (and their currency options) were asked for: no portal or webhook calls, so a key that can only write Products and Prices is enough
+        return steps
     portal = {"business_profile": {"headline": "Manage your VideoMK plan"}, "metadata": {"videomk": "pay-v1"}, "default_return_url": None,
               "features": {"customer_update": {"enabled": True, "allowed_updates": ["email", "name", "address", "tax_id"]}, "invoice_history": {"enabled": True}, "payment_method_update": {"enabled": True},
                            "subscription_cancel": {"enabled": True, "mode": "at_period_end", "proration_behavior": "none"},
@@ -204,6 +206,7 @@ def main(argv=None):
     ap.add_argument("--prices-file", help="R555: a JSON file shaped like the knob price_options ({\"pro\": {\"monthly\": {\"gbp\": 1849}}}); overrides --stage")
     ap.add_argument("--stage", choices=["qa", "prod"], help="R555: read the knob price_options of this stage from SSM (read only; needs AWS access)")
     ap.add_argument("--currency-tax-behavior", choices=["inclusive", "exclusive"], default="inclusive", help="tax behaviour of the added currency options (default inclusive: the shown price is the price paid)")
+    ap.add_argument("--prices-only", action="store_true", help="only products/prices and their currency options: skip the portal and the webhook (a key with Products and Prices rights is enough)")
     ap.add_argument("--apply", action="store_true", help="really create things (default: show the plan)")
     ap.add_argument("--live", action="store_true", help="allow a LIVE-mode key")
     a = ap.parse_args(argv)
@@ -219,7 +222,7 @@ def main(argv=None):
     price_options = load_price_options(a.prices_file, a.stage)
     shown = {p: {iv: dict(c) for iv, c in v.items()} for p, v in price_options.items()}
     print("currency options to ensure: " + (json.dumps(shown, sort_keys=True) if shown else "none (USD only)"))
-    run(Setup(key), webhook_url=a.webhook_url, apply=a.apply, tax_behavior=a.tax_behavior, secret_out=a.secret_out, price_options=price_options, option_tax=a.currency_tax_behavior)
+    run(Setup(key), webhook_url=a.webhook_url, apply=a.apply, tax_behavior=a.tax_behavior, secret_out=a.secret_out, price_options=price_options, option_tax=a.currency_tax_behavior, prices_only=a.prices_only)
 
 
 if __name__ == "__main__":
