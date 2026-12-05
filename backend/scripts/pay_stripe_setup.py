@@ -71,7 +71,9 @@ def _fix_options(client, price, key, wanted, apply, tax, log):
     log(f"price {key}: add " + ", ".join(f"{c.upper()} {m}" for c, m in sorted(add.items())) + (" (tax " + tax + ")" if apply else f" (tax {tax}; dry run)"))
     if apply:
         keep = {c: {"unit_amount": int(v["unit_amount"]), "tax_behavior": v.get("tax_behavior") or tax} for c, v in have.items() if isinstance(v, dict) and v.get("unit_amount") is not None and c not in add and c != (price.get("currency") or "usd")}   # Stripe refuses an update that names the price's own (top-level) currency again
-        client.post(f"/v1/prices/{price['id']}", {"currency_options": {**keep, **_option_params(add, tax)}}, f"setup-priceopt-{key}-" + "-".join(f"{c}{m}" for c, m in sorted(add.items())))
+        body = {"currency_options": {**keep, **_option_params(add, tax)}}
+        # the key depends on the content (Stripe refuses one key reused with other parameters, which a corrected retry would do)
+        client.post(f"/v1/prices/{price['id']}", body, f"setup-priceopt-{key}-" + "-".join(f"{c}{m}" for c, m in sorted(add.items())) + "-" + hashlib.sha256(json.dumps(body, sort_keys=True).encode()).hexdigest()[:10])
 
 
 def _fix_product(client, plan, product_id, apply, log, seen):
