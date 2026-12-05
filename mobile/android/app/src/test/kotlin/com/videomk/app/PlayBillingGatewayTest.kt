@@ -15,6 +15,7 @@ import com.videomk.app.core.PendingTokens
 import com.videomk.app.core.PlayBillingGateway
 import com.videomk.app.core.PlayClientFactory
 import com.videomk.app.core.PlayClientPort
+import com.videomk.app.core.PlayLaunch
 import com.videomk.app.core.PlayMapping
 import com.videomk.app.core.PlayOffer
 import com.videomk.app.core.PlayOutcome
@@ -207,16 +208,16 @@ class PlayBillingGatewayTest {
         var connects = 0
         val productAnswers = ArrayDeque<PlayQuery<List<PlayProductInfo>>>()
         val purchaseAnswers = ArrayDeque<PlayQuery<List<PlayPurchaseInfo>>>()
-        val launchAnswers = ArrayDeque<Int>()
-        class Launched(val productId: String, val offerToken: String, val account: String, val replaceProduct: String?, val mode: Int?)
+        val launchAnswers = ArrayDeque<PlayLaunch>()
+        class Launched(val productId: String, val offerToken: String, val account: String, val replaceProduct: String?, val mode: Int?, val oldToken: String? = null)
         val launches = mutableListOf<Launched>()
         var productQueries = 0
         override suspend fun connect(): Int { connects++; val c = if (connectCodes.size > 1) connectCodes.removeFirst() else connectCodes.first(); ready = c == Code.OK; return c }   // the last answer repeats
         override fun isReady() = ready
         override suspend fun queryProducts(productIds: List<String>): PlayQuery<List<PlayProductInfo>> { productQueries++; assertEquals(listOf("videomk_pro", "videomk_max"), productIds); return productAnswers.removeFirstOrNull() ?: PlayQuery(Code.OK, emptyList()) }
         override suspend fun queryPurchases(): PlayQuery<List<PlayPurchaseInfo>> = purchaseAnswers.removeFirstOrNull() ?: PlayQuery(Code.OK, emptyList())
-        override suspend fun launch(productId: String, offerToken: String, obfuscatedAccountId: String, replaceProductId: String?, replacementMode: Int?): Int {
-            launches += Launched(productId, offerToken, obfuscatedAccountId, replaceProductId, replacementMode); return launchAnswers.removeFirstOrNull() ?: Code.OK
+        override suspend fun launch(productId: String, offerToken: String, obfuscatedAccountId: String, replaceProductId: String?, replacementMode: Int?, oldPurchaseToken: String?): PlayLaunch {
+            launches += Launched(productId, offerToken, obfuscatedAccountId, replaceProductId, replacementMode, oldPurchaseToken); return launchAnswers.removeFirstOrNull() ?: PlayLaunch(Code.OK)
         }
         override fun end() { ended++; ready = false }
     }
@@ -293,6 +294,27 @@ class PlayBillingGatewayTest {
         assertEquals(NewMode.DEFERRED, r.port.launches.last().mode)
     }
 
+    @Test fun `a plan change sends the token of the plan being replaced, a first purchase sends none (R546)`() = runBlocking {
+        val r = Rig()
+        assertTrue(r.gateway.launch(PurchaseRequest(proMonthly, "acct")))
+        assertNull(r.port.launches.last().oldToken)
+        assertTrue(r.gateway.launch(PurchaseRequest(maxYearly, "acct", "old-token", ReplaceMode.UpgradeNow, "videomk_pro")))
+        assertEquals("old-token", r.port.launches.last().oldToken)
+        // a downgrade and a Pro to Max at the same period: same shape, the mode differs
+        assertTrue(r.gateway.launch(PurchaseRequest(proMonthly, "acct", "old-max", ReplaceMode.AtRenewal, "videomk_max")))
+        assertEquals("old-max", r.port.launches.last().oldToken)
+    }
+
+    @Test fun `a failed launch logs the code and Play's debug message without any token (R546)`() = runBlocking {
+        val r = Rig(); r.port.launchAnswers += PlayLaunch(Code.ERROR, "Server error for purchase token abcdefghijklmnopqrstuvwxyz0123456789.AO-J1Ox")
+        assertFalse(r.gateway.launch(PurchaseRequest(maxYearly, "acct", "old-token", ReplaceMode.UpgradeNow, "videomk_pro")))
+        val line = r.log.single()
+        assertTrue(line, line.startsWith("billing launch: error (6)") && line.contains("Server error for purchase token [x]") && !line.contains("abcdefghij"))
+        r.listener!!(PlayUpdate(Code.DEVELOPER_ERROR, null, "bad  params\nsecond line"))
+        assertTrue(r.log.last(), r.log.last().contains("developer_error (5)") && r.log.last().contains("bad params second line"))
+        assertEquals("", PlayMapping.safeDebug("")); assertEquals(200, PlayMapping.safeDebug("x ".repeat(300)).length)
+    }
+
     @Test fun `a plan change that does not say which plan it replaces is not sent to Play`() = runBlocking {
         val r = Rig()
         assertFalse(r.gateway.launch(PurchaseRequest(maxYearly, "acct", "old-token", ReplaceMode.UpgradeNow, null)))
@@ -300,11 +322,11 @@ class PlayBillingGatewayTest {
     }
 
     @Test fun `launch failures, retry and already owned`() = runBlocking {
-        val r = Rig(); r.port.launchAnswers += Code.DEVELOPER_ERROR
+        val r = Rig(); r.port.launchAnswers += PlayLaunch(Code.DEVELOPER_ERROR)
         assertFalse(r.gateway.launch(PurchaseRequest(proMonthly, "a"))); assertEquals(1, r.port.launches.size)
-        r.port.launchAnswers += Code.SERVICE_DISCONNECTED; r.port.launchAnswers += Code.OK
+        r.port.launchAnswers += PlayLaunch(Code.SERVICE_DISCONNECTED); r.port.launchAnswers += PlayLaunch(Code.OK)
         assertTrue(r.gateway.launch(PurchaseRequest(proMonthly, "a"))); assertEquals("one retry", 3, r.port.launches.size)
-        val owned = Rig(); owned.port.launchAnswers += Code.ITEM_ALREADY_OWNED
+        val owned = Rig(); owned.port.launchAnswers += PlayLaunch(Code.ITEM_ALREADY_OWNED)
         val seen = mutableListOf<PurchaseEvent>()
         val job = launchCollect(owned.gateway, seen)
         assertTrue("already owned is not a failure: the state machine restores", owned.gateway.launch(PurchaseRequest(proMonthly, "a")))
@@ -328,7 +350,7 @@ class PlayBillingGatewayTest {
     }
 
     @Test fun `tokens and account ids never reach the log`() = runBlocking {
-        val r = Rig(); r.port.launchAnswers += Code.DEVELOPER_ERROR; r.port.purchaseAnswers += PlayQuery(Code.ERROR, null); r.port.productAnswers += PlayQuery(Code.ERROR, null)
+        val r = Rig(); r.port.launchAnswers += PlayLaunch(Code.DEVELOPER_ERROR); r.port.purchaseAnswers += PlayQuery(Code.ERROR, null); r.port.productAnswers += PlayQuery(Code.ERROR, null)
         r.gateway.connect()
         r.gateway.products(); r.gateway.owned(); r.gateway.launch(PurchaseRequest(proMonthly, "ACCOUNT-SECRET", "TOKEN-SECRET", ReplaceMode.UpgradeNow, "videomk_max"))
         r.listener!!(PlayUpdate(Code.DEVELOPER_ERROR, listOf(bought("TOKEN-SECRET"))))

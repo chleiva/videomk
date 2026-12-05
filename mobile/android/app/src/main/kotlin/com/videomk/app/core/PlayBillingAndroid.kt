@@ -29,7 +29,7 @@ import kotlin.coroutines.resume
 
 /*
  * The thin, untestable half of the real gateway: the only code that touches Play Billing Library 9.1.0 classes with behaviour. Everything it returns is copied into plain data (PlayBillingMapping.kt)
- * at once. Nothing here acknowledges or consumes a purchase, and nothing logs a token or an account id.
+ * at once. Nothing here acknowledges or consumes a purchase, and nothing logs a token or an account id (a debug message is logged with token-like runs removed).
  */
 
 /** The Activity in front, held WEAKLY (cleared when it pauses): `launchBillingFlow` is the only call that needs one, and the gateway must never keep an Activity alive. */
@@ -51,7 +51,7 @@ class RealPlayClient(context: Context, private val foreground: () -> Activity?, 
     private val details = ConcurrentHashMap<String, ProductDetails>()
 
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
-        .setListener { result, purchases -> onUpdate(PlayUpdate(result.responseCode, purchases?.map { it.toInfo() })) }
+        .setListener { result, purchases -> onUpdate(PlayUpdate(result.responseCode, purchases?.map { it.toInfo() }, result.debugMessage)) }
         // 9.1.0: build() throws unless one-time products are enabled, even though we sell subscriptions only; prepaid plans stay off
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
         .enableAutoServiceReconnection()
@@ -81,16 +81,21 @@ class RealPlayClient(context: Context, private val foreground: () -> Activity?, 
         PlayQuery(r.billingResult.responseCode, r.purchasesList.map { it.toInfo() })
     }
 
-    override suspend fun launch(productId: String, offerToken: String, obfuscatedAccountId: String, replaceProductId: String?, replacementMode: Int?): Int = withContext(Dispatchers.Main.immediate) {
-        val d = details[productId] ?: return@withContext BillingResponseCode.ITEM_UNAVAILABLE
-        val activity = foreground() ?: return@withContext BillingResponseCode.ERROR   // nothing in front: the screen says "try again"
+    override suspend fun launch(productId: String, offerToken: String, obfuscatedAccountId: String, replaceProductId: String?, replacementMode: Int?, oldPurchaseToken: String?): PlayLaunch = withContext(Dispatchers.Main.immediate) {
+        val d = details[productId] ?: return@withContext PlayLaunch(BillingResponseCode.ITEM_UNAVAILABLE)
+        val activity = foreground() ?: return@withContext PlayLaunch(BillingResponseCode.ERROR)   // nothing in front: the screen says "try again"
         val product = BillingFlowParams.ProductDetailsParams.newBuilder().setProductDetails(d).setOfferToken(offerToken).apply {
             if (replaceProductId != null && replacementMode != null) {
                 // the current (not deprecated) way to replace a subscription: by the product being replaced; works for another product (Pro to Max) and for another base plan of the same product
                 setSubscriptionProductReplacementParams(BillingFlowParams.ProductDetailsParams.SubscriptionProductReplacementParams.newBuilder().setOldProductId(replaceProductId).setReplacementMode(replacementMode).build())
             }
         }.build()
-        client.launchBillingFlow(activity, BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(product)).setObfuscatedAccountId(obfuscatedAccountId).build()).responseCode
+        val flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(product)).setObfuscatedAccountId(obfuscatedAccountId).apply {
+            // Google's doc (Upgrade, downgrade, or change subscriptions): the purchase-level params carry the old token even when the product-level replacement params are used (R546)
+            if (replaceProductId != null && !oldPurchaseToken.isNullOrBlank()) setSubscriptionUpdateParams(BillingFlowParams.SubscriptionUpdateParams.newBuilder().setOldPurchaseToken(oldPurchaseToken).build())
+        }.build()
+        val r = client.launchBillingFlow(activity, flow)
+        PlayLaunch(r.responseCode, r.debugMessage)
     }
 
     override fun end() { runCatching { client.endConnection() }; details.clear() }

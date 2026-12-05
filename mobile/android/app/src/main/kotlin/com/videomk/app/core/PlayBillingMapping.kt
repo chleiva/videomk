@@ -30,7 +30,10 @@ data class PlayPurchaseInfo(val token: String, val products: List<String>, val s
 data class PlayQuery<T>(val code: Int, val value: T?)
 
 /** What `PurchasesUpdatedListener` was told. [purchases] is null when Play sent none. */
-data class PlayUpdate(val code: Int, val purchases: List<PlayPurchaseInfo>?)
+data class PlayUpdate(val code: Int, val purchases: List<PlayPurchaseInfo>?, val debug: String = "")
+
+/** What `launchBillingFlow` answered: the response code and Play's debug message (logged only after [PlayMapping.safeDebug]). */
+data class PlayLaunch(val code: Int, val debug: String = "")
 
 /** What an operation's response code means for the app. */
 enum class PlayOutcome(val reason: String, val retryable: Boolean = false) {
@@ -73,8 +76,12 @@ object PlayMapping {
         else -> PlayOutcome.Unknown
     }
 
-    /** The one line the log gets for a failed call: the operation and the outcome. Never a token, an account id or Play's debug message (it can quote them). */
-    fun logLine(operation: String, code: Int): String = "billing $operation: ${classify(code).reason} ($code)"
+    /** The one line the log gets for a failed call: the operation, the outcome and Play's debug message with anything token-like removed. Never a token or an account id. */
+    fun logLine(operation: String, code: Int, debug: String = ""): String =
+        "billing $operation: ${classify(code).reason} ($code)" + safeDebug(debug).let { if (it.isEmpty()) "" else " debug=\"$it\"" }
+
+    /** Play's debug message made safe to log (R546): any run of 24 or more token-like characters (a purchase token, an account id) becomes "[x]", white space is squeezed, 200 characters at most. */
+    fun safeDebug(debug: String): String = debug.replace(Regex("[A-Za-z0-9._\\-]{24,}"), "[x]").replace(Regex("\\s+"), " ").trim().take(200)
 
     /**
      * The price we show for a base plan: from the offer's recurring phase (the one that repeats for ever), never from an intro or trial phase. Null when the offer has no such phase or Play's

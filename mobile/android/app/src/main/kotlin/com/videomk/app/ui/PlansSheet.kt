@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.videomk.app.R
 import com.videomk.app.core.PayInterval
+import com.videomk.app.core.CHANGE_FAILED
 import com.videomk.app.core.PayPlan
 import com.videomk.app.core.PlansController
 import com.videomk.app.core.PlansPhase
@@ -103,14 +104,14 @@ private fun FlowMessage(flow: PurchaseFlow, onDismiss: () -> Unit, onRestore: ()
         PurchaseFlow.Pending -> stringResource(R.string.pay_pending)
         PurchaseFlow.Finishing -> stringResource(R.string.pay_finishing)
         is PurchaseFlow.Done -> PayPlan.of(flow.planId)?.let { stringResource(R.string.pay_done, planName(it)) } ?: stringResource(R.string.pay_done_plain)
-        is PurchaseFlow.Failed -> stringResource(if (flow.code == "belongs_to_another_account") R.string.pay_other_account else R.string.pay_failed)
+        is PurchaseFlow.Failed -> stringResource(when (flow.code) { "belongs_to_another_account" -> R.string.pay_other_account; CHANGE_FAILED -> R.string.pay_change_failed; else -> R.string.pay_failed })
         PurchaseFlow.NothingFound -> stringResource(R.string.pay_nothing_found)
     }
     if (text == null) return
     Column(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }.testTag("plansMessage"), verticalArrangement = Arrangement.spacedBy(Vmk.space.xs)) {
         Text(text, style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text)
-        if (flow is PurchaseFlow.Failed && flow.code != "belongs_to_another_account") TextAction(stringResource(R.string.pay_try_again), onRestore, Modifier.testTag("plansMessageRetry"))
-        if (flow is PurchaseFlow.Done || flow is PurchaseFlow.NothingFound || (flow is PurchaseFlow.Failed && flow.code == "belongs_to_another_account")) TextAction(stringResource(R.string.pay_dismiss), onDismiss, Modifier.testTag("plansMessageDismiss"))
+        if (flow is PurchaseFlow.Failed && flow.code != "belongs_to_another_account" && flow.code != CHANGE_FAILED) TextAction(stringResource(R.string.pay_try_again), onRestore, Modifier.testTag("plansMessageRetry"))
+        if (flow is PurchaseFlow.Done || flow is PurchaseFlow.NothingFound || (flow is PurchaseFlow.Failed && (flow.code == "belongs_to_another_account" || flow.code == CHANGE_FAILED))) TextAction(stringResource(R.string.pay_dismiss), onDismiss, Modifier.testTag("plansMessageDismiss"))
     }
 }
 

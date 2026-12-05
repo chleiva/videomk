@@ -34,6 +34,7 @@
     <string name="pay_done">%1$sプランをご利用中です。</string>
     <string name="pay_done_plain">プランの準備ができました。</string>
     <string name="pay_failed">購入を確認できませんでした。もう一度お試しください。</string>
+    <string name="pay_change_failed">変更を開始できませんでした。料金は請求されていません。しばらくしてからもう一度お試しください。</string>
     <string name="pay_other_account">この購入は別のVideoMKアカウントのものです。</string>
     <string name="pay_elsewhere">このプランはこのアプリ以外で購入されています。変更や解約は購入した場所で行ってください。</string>
     <string name="pay_nothing_found">このアカウントの購入履歴は見つかりませんでした。</string>

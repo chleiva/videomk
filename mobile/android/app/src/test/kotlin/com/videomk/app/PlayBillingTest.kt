@@ -226,7 +226,18 @@ class PlayBillingTest {
     @Test fun `a change of plan without the held token in Play fails with words and opens no sheet`() = runBlocking {
         server.prepare = PrepareOutcome.Ready("obf-1", PayPlan.Pro to PayInterval.Monthly); play.held = mutableListOf()
         val c = loaded(); c.selectPlan(PayPlan.Max); c.buy()
-        assertTrue(play.launched.isEmpty()); assertEquals(PurchaseFlow.Failed("failed"), c.state.value.flow)
+        assertTrue(play.launched.isEmpty()); assertEquals(PurchaseFlow.Failed("change_failed"), c.state.value.flow); assertTrue(c.state.value.canBuy)
+    }
+
+    @Test fun `a plan change that Play refuses says nothing was charged and leaves the sheet usable (R546)`() = runBlocking {
+        server.prepare = PrepareOutcome.Ready("obf-1", PayPlan.Pro to PayInterval.Monthly); play.held = mutableListOf(OwnedPurchase("tok-pro", "videomk_pro"))
+        play.opens = false
+        val c = loaded(); c.selectPlan(PayPlan.Max); c.buy()
+        assertEquals(PurchaseFlow.Failed("change_failed"), c.state.value.flow); assertTrue(c.state.value.canBuy)
+        c.handle(PurchaseEvent.Failed("error"))   // or Play's own sheet answers an error afterwards
+        assertEquals(PurchaseFlow.Failed("change_failed"), c.state.value.flow); assertTrue(c.state.value.canBuy)
+        val res = java.io.File("src/main/res")
+        for (l in listOf("values", "values-es", "values-ko", "values-ja")) assertTrue(l, java.io.File(res, "$l/strings_pay.xml").readText().contains("name=\"pay_change_failed\""))
     }
 
     @Test fun `when the Play sheet cannot open there is a failure line with Try again, never a dead end`() = runBlocking {

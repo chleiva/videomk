@@ -34,6 +34,7 @@
     <string name="pay_done">%1$s 요금제를 이용 중이에요.</string>
     <string name="pay_done_plain">요금제가 준비됐어요.</string>
     <string name="pay_failed">구매를 확인하지 못했어요. 다시 시도해 주세요.</string>
+    <string name="pay_change_failed">변경을 시작하지 못했어요. 요금은 청구되지 않았어요. 잠시 후 다시 시도해 주세요.</string>
     <string name="pay_other_account">이 구매는 다른 VideoMK 계정에 속해 있어요.</string>
     <string name="pay_elsewhere">요금제를 이 앱 외부에서 구매했어요. 변경하거나 해지하려면 구매한 곳에서 해 주세요.</string>
     <string name="pay_nothing_found">이 계정의 구매 내역이 없어요.</string>

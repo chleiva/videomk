@@ -10,7 +10,7 @@ import kotlinx.coroutines.sync.withLock
  * (PlayBillingAndroid.kt), so this class, which owns the connection, the retries and the events, runs on the JVM against a fake port.
  *
  * Rules kept here: nothing connects until something asks (the plans sheet, or the quiet check at start and resume while Play purchases are on); one connection at a time; a passing failure
- * (service down, network) is tried ONCE more; a failed answer is logged as the operation and the outcome only (never a token, an account id or Play's debug text); the app NEVER acknowledges or
+ * (service down, network) is tried ONCE more; a failed answer is logged as the operation, the outcome and Play's debug text with token-like runs removed (never a token or an account id); the app NEVER acknowledges or
  * consumes a purchase (the server does, after it has read the purchase from Google).
  */
 
@@ -23,8 +23,8 @@ interface PlayClientPort {
     suspend fun queryProducts(productIds: List<String>): PlayQuery<List<PlayProductInfo>>
     /** `queryPurchasesAsync` for subscriptions. */
     suspend fun queryPurchases(): PlayQuery<List<PlayPurchaseInfo>>
-    /** `launchBillingFlow` (needs a resumed Activity, held weakly by the adapter): the code Play answered. [replaceProductId] and [replacementMode] only for a plan change. */
-    suspend fun launch(productId: String, offerToken: String, obfuscatedAccountId: String, replaceProductId: String?, replacementMode: Int?): Int
+    /** `launchBillingFlow` (needs a resumed Activity, held weakly by the adapter): the code Play answered. [replaceProductId], [replacementMode] and [oldPurchaseToken] only for a plan change (Google: the purchase-level update params with the old token are still required next to the product replacement params). */
+    suspend fun launch(productId: String, offerToken: String, obfuscatedAccountId: String, replaceProductId: String?, replacementMode: Int?, oldPurchaseToken: String? = null): PlayLaunch
     /** `endConnection`. */
     fun end()
 }
@@ -78,13 +78,14 @@ class PlayBillingGateway(
         val mode = request.mode?.let { PlayMapping.replacementMode(it) }
         if (request.mode != null && replaceProduct == null) { log("billing launch: a plan change without the plan being replaced"); return false }
         sheetOpenedAt = clock()
-        val code = retryOnce(retryDelayMs, { PlayMapping.launchOutcome(it) == LaunchOutcome.Retry }) {
-            ready()?.launch(PaySkus.productId(request.product.plan), request.product.offerToken, request.obfuscatedAccountId, replaceProduct, mode) ?: SERVICE_DISCONNECTED
+        val answer = retryOnce(retryDelayMs, { PlayMapping.launchOutcome(it.code) == LaunchOutcome.Retry }) {
+            ready()?.launch(PaySkus.productId(request.product.plan), request.product.offerToken, request.obfuscatedAccountId, replaceProduct, mode, if (replaceProduct != null) request.replaceToken else null) ?: PlayLaunch(SERVICE_DISCONNECTED)
         }
+        val code = answer.code
         return when (PlayMapping.launchOutcome(code)) {
             LaunchOutcome.Started -> true
             LaunchOutcome.AlreadyOwned -> { sheetOpenedAt = NEVER; shared.tryEmit(PurchaseEvent.AlreadyOwned); true }   // the state machine turns it into a restore
-            else -> { sheetOpenedAt = NEVER; log(PlayMapping.logLine("launch", code)); false }
+            else -> { sheetOpenedAt = NEVER; log(PlayMapping.logLine("launch", code, answer.debug)); false }
         }
     }
 
@@ -94,7 +95,7 @@ class PlayBillingGateway(
     private fun onUpdate(u: PlayUpdate) {
         sheetOpenedAt = NEVER
         val outcome = PlayMapping.classify(u.code)
-        if (outcome != PlayOutcome.Ok && outcome != PlayOutcome.UserCancelled && outcome != PlayOutcome.AlreadyOwned) log(PlayMapping.logLine("purchases-updated", u.code))
+        if (outcome != PlayOutcome.Ok && outcome != PlayOutcome.UserCancelled && outcome != PlayOutcome.AlreadyOwned) log(PlayMapping.logLine("purchases-updated", u.code, u.debug))
         PlayMapping.purchaseEvents(u.code, u.purchases).forEach { shared.tryEmit(it) }
     }
 

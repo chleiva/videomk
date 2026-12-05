@@ -34,6 +34,7 @@
     <string name="pay_done">You\'re on %1$s.</string>
     <string name="pay_done_plain">Your plan is ready.</string>
     <string name="pay_failed">We couldn\'t confirm this purchase. Try again.</string>
+    <string name="pay_change_failed">We couldn\'t start the change. Nothing was charged. Try again in a moment.</string>
     <string name="pay_other_account">This purchase belongs to another VideoMK account.</string>
     <string name="pay_elsewhere">Your plan was bought outside this app. Change or cancel it where you bought it.</string>
     <string name="pay_nothing_found">No purchases found for this account.</string>

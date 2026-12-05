@@ -84,3 +84,7 @@ Collected from the translators' reports; the glossary holds the main ones.
 
 Known inconsistencies to settle in review (each appears in a few strings): Better dictation (ko two forms), watermark (ja two forms), cut-out (ko two forms),
 report (ja two forms), phone (ja two forms). They do not change meaning.
+
+## R546 (5 Dec 2026): plan change failure line, ko and ja machine translated, needs review
+
+`pay_change_failed` (strings_pay.xml): en "We couldn't start the change. Nothing was charged. Try again in a moment." ko "변경을 시작하지 못했어요. 요금은 청구되지 않았어요. 잠시 후 다시 시도해 주세요." ja "変更を開始できませんでした。料金は請求されていません。しばらくしてからもう一度お試しください。"

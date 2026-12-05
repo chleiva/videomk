@@ -63,6 +63,9 @@ data class StoreProduct(val plan: PayPlan, val interval: PayInterval, val format
 /** How Play should replace the plan the person has: at once with proration (a higher plan, or monthly to yearly), or at the renewal (a lower one). */
 enum class ReplaceMode { UpgradeNow, AtRenewal }
 
+/** `PurchaseFlow.Failed` code of a plan change that did not start or that Play refused: "We couldn't start the change. Nothing was charged." (R546) */
+const val CHANGE_FAILED = "change_failed"
+
 /** [replaceToken] is the purchase being replaced, [replaceProductId] its subscription product (`videomk_pro`...): the gateway tells Play by product (9.1.0's current way), the token proves the person holds it. */
 data class PurchaseRequest(val product: StoreProduct, val obfuscatedAccountId: String, val replaceToken: String? = null, val mode: ReplaceMode? = null, val replaceProductId: String? = null)
 data class OwnedPurchase(val token: String, val productId: String, val pending: Boolean = false)
@@ -301,9 +304,9 @@ class PlansController(
             if (cur != null) {   // a change of plan: Play needs the token of the plan being replaced
                 replace = billing.owned()?.firstOrNull { it.productId == PaySkus.productId(cur.first) && !it.pending }?.token
                 mode = if (PaySkus.rank(product.plan, product.interval) > PaySkus.rank(cur.first, cur.second)) ReplaceMode.UpgradeNow else ReplaceMode.AtRenewal
-                if (replace == null) { _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }; return }
+                if (replace == null) { _state.update { it.copy(flow = PurchaseFlow.Failed(CHANGE_FAILED)) }; return }
             }
-            if (!billing.launch(PurchaseRequest(product, id, replace, mode, cur?.let { PaySkus.productId(it.first) }))) _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }
+            if (!billing.launch(PurchaseRequest(product, id, replace, mode, cur?.let { PaySkus.productId(it.first) }))) _state.update { it.copy(flow = PurchaseFlow.Failed(if (cur != null) CHANGE_FAILED else "failed")) }
         } finally { _state.update { it.copy(busy = false) } }
     }
 
@@ -320,7 +323,7 @@ class PlansController(
             is PurchaseEvent.Pending -> { ensurePending(e.items.firstOrNull()?.let { PaySkus.plan(it.productId)?.id } ?: _state.value.selected.id, storeWaiting = true); _state.update { it.copy(flow = PurchaseFlow.Pending) } }
             PurchaseEvent.Cancelled -> _state.update { if (it.flow is PurchaseFlow.Pending) it else it.copy(flow = PurchaseFlow.Idle) }   // the person said no: nothing to tell
             PurchaseEvent.AlreadyOwned -> { ensurePending(_state.value.selected.id); restore(alreadyOwned = true) }   // Play says it is held: never a second purchase, whatever our server says
-            is PurchaseEvent.Failed -> _state.update { it.copy(flow = PurchaseFlow.Failed("failed")) }
+            is PurchaseEvent.Failed -> _state.update { it.copy(flow = PurchaseFlow.Failed(if (it.current != null && it.pending == null) CHANGE_FAILED else "failed")) }   // a plan change that Play refused: nothing was charged
         }
     }
 
