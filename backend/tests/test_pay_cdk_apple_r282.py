@@ -7,7 +7,7 @@ import pytest
 
 from tests.test_pay_cdk_r279 import actions, fn, of, statements, synth  # noqa: F401  (synth is the fixture)
 
-SLICE2_RESOURCES = 65   # docs/PAYMENTS_SLICE2_2026-11-30.md section 1
+SLICE2_RESOURCES = 68  # docs/PAYMENTS_SLICE2_2026-11-30.md section 1
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
@@ -38,8 +38,8 @@ def test_apple_is_off_by_default_and_the_stack_is_exactly_slice_two(synth):
 def test_apple_adds_the_functions_the_layer_the_routes_and_the_alarms_and_no_custom_resource(ap):
     t = ap()
     n = count_of(t)
-    assert n == SLICE2_RESOURCES + 20 == 85, n   # reported in docs/PAYMENTS_SLICE3_2026-11-30.md
-    assert len(of(t, "AWS::Lambda::Function")) == 8 and len(of(t, "AWS::Lambda::LayerVersion")) == 1 and len(of(t, "AWS::CloudWatch::Alarm")) == 20
+    assert n == SLICE2_RESOURCES + 20 == 88, n   # reported in docs/PAYMENTS_SLICE3_2026-11-30.md
+    assert len(of(t, "AWS::Lambda::Function")) == 8 and len(of(t, "AWS::Lambda::LayerVersion")) == 1 and len(of(t, "AWS::CloudWatch::Alarm")) == 21
     assert not [v for v in t["Resources"].values() if v["Type"].startswith("Custom::")] and n < 100
 
 

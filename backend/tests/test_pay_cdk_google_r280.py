@@ -12,8 +12,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 def test_google_adds_exactly_nineteen_resources_to_the_pay_stack(synth):
     t = synth()
     n = len(t["Resources"])
-    assert n == SLICE1_RESOURCES + 19 == 65, n
-    assert len(of(t, "AWS::Lambda::Function")) == 6 and len(of(t, "AWS::CloudWatch::Alarm")) == 15 and not [v for v in t["Resources"].values() if v["Type"].startswith("Custom::")]
+    assert n == SLICE1_RESOURCES + 19 + 3 == 68, n   # R550: +3 = the half-hourly expiry sweep rule, its permission and the unreachable alarm
+    assert len(of(t, "AWS::Lambda::Function")) == 6 and len(of(t, "AWS::CloudWatch::Alarm")) == 16 and not [v for v in t["Resources"].values() if v["Type"].startswith("Custom::")]
 
 
 def test_the_push_receiver_can_only_read_the_google_secret_and_send_to_the_queue(synth):
@@ -91,3 +91,15 @@ def test_the_main_stack_was_not_touched_by_this_slice():
     """No resource may be added to the main stack: the pay stack is separate. The main stack's own files are the ones the guards read (tests/test_plans_cdk.py, tests/test_grace_cdk_r264.py, run with this file)."""
     src = open(os.path.join(ROOT, "pay_stack.py")).read()
     assert "videomk_stack" not in src and "Fn::ImportValue" not in src and "export_name" not in src
+
+
+def test_r550_the_expiry_sweep_runs_every_thirty_minutes_on_the_reconcile_function_and_its_alarm_tells_the_topic(synth):
+    t = synth()
+    rules = [r for r in of(t, "AWS::Events::Rule").values() if "rate(30 minutes)" in json.dumps(r["Properties"].get("ScheduleExpression"))]
+    assert len(rules) == 1
+    target = rules[0]["Properties"]["Targets"][0]
+    assert json.loads(target["Input"]) == {"mode": "expiry_sweep"} and "ReconcileFn" in json.dumps(target["Arn"])
+    alarm = [a for a in of(t, "AWS::CloudWatch::Alarm").values() if a["Properties"].get("MetricName") == "ExpiryCheckUnreachable"]
+    assert len(alarm) == 1 and alarm[0]["Properties"].get("AlarmActions")
+    envs = [f["Properties"]["Environment"]["Variables"] for f in of(t, "AWS::Lambda::Function").values()]
+    assert all(e.get("PLANS_NEVER_ZERO_DEFAULT") == "1" for e in envs if "PLANS_ENABLED" in e)

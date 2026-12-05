@@ -140,6 +140,18 @@ def _ensure_grants_plans(user_id: str, *, now: float, tz: Optional[str], ctx: Op
     return meta, ent
 
 
+PROVISIONAL_S = 7 * 86400
+
+
+def _grant_end(ent: Dict[str, Any]) -> Optional[int]:
+    """The end that limits which months are released. R550: a plan whose period is over by our clock but that the store has not ended (`verifying`) still releases the cycle that begins at that end, and only that one (a week
+    of weekly parts at most): a renewal that is late never leaves a paying account with an empty plan, a store that never answers never gives a second month. Once per month key, so the real renewal grants nothing twice."""
+    end = ent.get("period_end")
+    if ent.get("verifying") and end is not None:
+        return int(end) + PROVISIONAL_S
+    return None if end is None else int(end)
+
+
 def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float] = None) -> int:
     """The monthly credits of a paid plan, once per monthly date counted from the subscription's anchor (so a yearly plan gets twelve grants, and a wallet that was not
     opened for a while catches up on what is still valid). Pro: 30 that end at the next date. Max: 120 that live one date longer; the plan balance never exceeds the plan's
@@ -148,11 +160,14 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
     now = time.time() if now is None else now
     if not ent.get("grants_credits"):
         if ent.get("record_plan"):   # there was a plan: its credits end with it
+            if ent.get("state") == "hold" and entitlements.never_zero():   # R550: a plan on hold (the store is retrying the payment) has no rights, but the credits it already granted stay until they end by their own date; only the store ending it (expired, refunded, revoked) takes them
+                return 0
             revoke_plan_credits(user_id, now=now)
         return 0
     p, anchor, tn = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now), _table().name
     if now < anchor:
         return 0
+    pend = _grant_end(ent)   # R550: the period is over by our clock but the store has not said it ended: the plan runs on, and this cycle's bundle is released (once, by its own key, so the renewal that arrives later grants nothing twice; if the store says it ended, the unused credits are taken back)
     cfg = plans.config()
     weekly, guard, first_weekly = bool(cfg["plan_weekly_release"]), bool(cfg["plan_abuse_guard_on"]), bool(cfg["plan_first_cycle_weekly"])   # R548: the guard and the first-cycle release (docs/PLAN_CHANGE_ABUSE_R548.md)
     k_now = 0
@@ -163,7 +178,7 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
     granted = 0
     for k in range(max(0, k_now - int(p["rollover_months"])), k_now + 1):
         start, expires = entitlements.add_months(anchor, k), entitlements.add_months(anchor, k + 1 + int(p["rollover_months"]))
-        if expires <= now or (ent.get("period_end") is not None and start >= int(ent["period_end"])):   # nothing to give: already over, or a month that was not paid for
+        if expires <= now or (pend is not None and start >= int(pend)):   # nothing to give: already over, or a month that was not paid for
             continue
         month_ref = f"{base}{k:04d}"
         if month_ref in done:   # the whole month was released at once (weekly release off, or before it existed)
@@ -176,7 +191,7 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
         amounts = tranches(bundle)
         todo = [j for j in range(TRANCHES) if f"{month_ref}#w{j}" not in done]
         if weekly or (first_weekly and k == 0 and ent.get("first_cycle")):   # R548: the first month of a new purchase is weekly even when the release is off   # only the weeks that have begun (and that were paid for): a wallet first read mid-cycle gets the elapsed weeks at once, the rest follow weekly
-            todo = [j for j in todo if tranche_start(anchor, k, j) <= now and not (ent.get("period_end") is not None and tranche_start(anchor, k, j) >= int(ent["period_end"]))]
+            todo = [j for j in todo if tranche_start(anchor, k, j) <= now and not (pend is not None and tranche_start(anchor, k, j) >= int(pend))]
             groups = [([j], f"{month_ref}#w{j}") for j in todo]
         else:       # switched back to the monthly bundle: what is left of this month, in one grant, and the month is marked done
             groups = [(todo, month_ref)] if todo else []
@@ -244,6 +259,7 @@ def next_plan_release(ent: Dict[str, Any], *, now: float) -> Dict[str, Any]:
     first_only = bool(cfg["plan_first_cycle_weekly"] and ent.get("first_cycle")) and not cfg["plan_weekly_release"]   # R548: weekly parts only in the first month of a new purchase
     if not ent.get("grants_credits") or not (cfg["plan_weekly_release"] or first_only):
         return {}
+    pend = _grant_end(ent)
     p, anchor = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now)
     amounts, k = tranches(plans.scaled(p["credits_per_month"])), 0
     while entitlements.add_months(anchor, k + 1) <= now:
@@ -256,7 +272,7 @@ def next_plan_release(ent: Dict[str, Any], *, now: float) -> Dict[str, Any]:
         for j in range(TRANCHES):
             at = tranche_start(anchor, kk, j)
             if at > now:
-                if ent.get("period_end") is not None and at >= int(ent["period_end"]):
+                if pend is not None and at >= int(pend):
                     return {}
                 return {"next_renewal_at": _iso(at), "renews_on": _iso(at)[:10], "next_release_credits": amounts[j], "release": "weekly"}
     return {}

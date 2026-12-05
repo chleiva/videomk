@@ -265,7 +265,7 @@ def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
                  ("last_amount_minor", upd.last_amount_minor), ("currency", upd.currency), ("consent", upd.consent or (old or {}).get("consent"))):
         if v is not None:
             item[k] = v
-    for k in ("refunded_order", "withdrawn_at", "refunded_minor"):   # kept across snapshots
+    for k in ("refunded_order", "withdrawn_at", "refunded_minor", "last_recheck_at"):   # kept across snapshots (R550: last_recheck_at is the sweep's once-per-hour limit)
         if (old or {}).get(k) is not None:
             item[k] = old[k]
     cfg = plans.config()   # R548: decided once, when this subscription is first seen or changes to a higher plan (docs/PLAN_CHANGE_ABUSE_R548.md)
@@ -287,7 +287,7 @@ def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
     if predecessor and predecessor.get("state") in LIVE + ("pending", "hold"):   # replaced: it ends now, so a change of plan is never reported as two live subscriptions
         table().update_item(Key={"pk": predecessor["pk"], "sk": "META"}, UpdateExpression="SET #s = :s, renews = :f, period_end = :e, replaced_by = :r, updated_at = :n",
                             ExpressionAttributeNames={"#s": "state"}, ExpressionAttributeValues={":s": "expired", ":f": False, ":e": min(int(predecessor.get("period_end") or now), int(upd.change_at or upd.snapshot_at)), ":r": key, ":n": int(now)})
-    out = project(upd.user, now=now)
+    out = project(upd.user, now=now, fresh=[item])   # R550: the row just written (the index is eventually consistent: it may not list it yet)
     out.sub = item
     return out
 
@@ -295,22 +295,43 @@ def apply_update(upd: SubUpdate, *, now: Optional[float] = None) -> Applied:
 def _live(sub: Dict[str, Any], now: float) -> bool:
     if sub.get("state") not in LIVE:
         return False
+    if entitlements.never_zero():   # R550: our clock never ends a store subscription: a row that the store last called active or grace stays live until a store answer says otherwise (the sweep asks)
+        return True
     end, grace = sub.get("period_end"), sub.get("grace_until")
     return end is None or now < int(end) or (sub.get("state") == "grace" and grace is not None and now < int(grace))
 
 
-def _score(sub: Dict[str, Any]) -> tuple:
+def overdue(sub: Dict[str, Any], now: float) -> bool:
+    """R550: a row that says live but whose period (and grace) is over by our clock: the store has not told us what happened (late renewal, lost message, outage). The sweep re-reads exactly these."""
+    if sub.get("state") not in LIVE or sub.get("period_end") is None:
+        return False
+    end, grace = int(sub["period_end"]), sub.get("grace_until")
+    return now >= end and not (sub.get("state") == "grace" and grace is not None and now < int(grace))
+
+
+PENDING_KEEP_S = 24 * 3600   # R550: how long a purchase that Play calls paid but has not given an end date to yet may stand in for the plan it replaced
+
+
+def _pending_protects(sub: Dict[str, Any], now: float) -> bool:
+    return sub.get("state") == "pending" and bool(sub.get("pending_reason")) and now - int(sub.get("created_at") or now) < PENDING_KEEP_S
+
+
+def _score(sub: Dict[str, Any], now: Optional[float] = None) -> tuple:
     row = pay_catalog.sku(sub["sku"]) or {"kind": "plan", "plan": sub["plan"], "interval": sub["interval"]}
-    return (pay_catalog.rank(row), int(sub.get("period_end") or 9_999_999_999))
+    stale = 1 if (now is not None and overdue(sub, now)) else 0   # R550: a row that is not overdue wins over one that is (a zombie live row must not outrank the current plan)
+    return (1 - stale, pay_catalog.rank(row), int(sub.get("period_end") or 9_999_999_999))
 
 
-def project(user: str, *, now: Optional[float] = None) -> Applied:
+def project(user: str, *, now: Optional[float] = None, fresh: Optional[List[Dict[str, Any]]] = None) -> Applied:
     """Write the one entitlement record of the account from its subscriptions (all channels): the live one of the highest plan, then the latest end, is the PRIMARY. The others stay stored; a second live
     subscription is reported in `duplicates` (the caller refunds or warns). An account whose plan was set by hand (source admin) is never overwritten by a store event."""
     now = time.time() if now is None else now
     subs = subs_of(user)
+    if fresh:   # R550: rows the caller has just written replace what the (eventually consistent) index returned
+        keys = {f["pk"] for f in fresh}
+        subs = [x for x in subs if x["pk"] not in keys] + list(fresh)
     out = Applied(user=user)
-    live = sorted((s for s in subs if _live(s, now)), key=_score, reverse=True)
+    live = sorted((s for s in subs if _live(s, now)), key=lambda x: _score(x, now), reverse=True)
     ent = entitlements.get(user)
     if ent and ent.get("source") == "admin" and ent.get("plan") != "free" and entitlements.evaluate(ent, now=now)["state"] in LIVE:
         pay_metrics.emit("AdminPlanKept")
@@ -324,8 +345,15 @@ def project(user: str, *, now: Optional[float] = None) -> Applied:
     else:
         # nothing live: show the most relevant ended one (hold first, then the latest end) so the account reads the right state, and take the credits away
         ended = sorted(subs, key=lambda s: (1 if s.get("state") == "hold" else 0, int(s.get("period_end") or 0)), reverse=True)
-        if ended and ent and ent.get("store_sub") == ended[0]["pk"] and ent.get("state") != _off_state(ended[0], now):
+        held = entitlements.never_zero() and any(_pending_protects(x, now) for x in subs)
+        ent_sub = next((x for x in subs if ent and x["pk"] == ent.get("store_sub")), None)
+        if held:   # R550: Play says a new purchase is paid but has not given an end date yet: the plan it replaced is not taken away until it does (or for a day at most)
+            pay_metrics.emit("PendingKeptPlan")
+            logger.warning("PAY_PENDING_KEEPS_PLAN user_tag=%s", plans.user_tag(user))
+        elif ended and ent and ent.get("store_sub") == ended[0]["pk"] and ent.get("state") != _off_state(ended[0], now):
             entitlements.set_state(user, _off_state(ended[0], now), now=now, by="pay")
+        elif entitlements.never_zero() and ent_sub and ent.get("source") in CHANNELS and ent.get("state") != _off_state(ent_sub, now) and not _live(ent_sub, now):
+            entitlements.set_state(user, _off_state(ent_sub, now), now=now, by="pay")   # R550: the record's own subscription ended (the store said so) while another row sorts first: the record follows it
         out.primary = ended[0]["pk"] if ended else None
     for s in subs:   # remember which one drives the account
         want = s["pk"] == out.primary

@@ -59,6 +59,8 @@ NOTES = {
     "past_due_grace_days": "R279: days a failed card payment keeps the plan before it is on hold", "refund_strikes_review": "R279: refunds of spent credits that flag an account for review",
     "refund_strikes_pause": "R279: refunds of spent credits that flag an account for a pause",
     "plan_abuse_guard_on": "R548: plan changes may not give more credits than paid for (prorated first bundle after an upgrade, trim after a downgrade, no new bundle in grace); unset = the stage default (QA on, prod off)",
+    "never_zero_on": "R550: a paying store plan is never ended or emptied by our clock, a delay or an outage; only the store ending it ends it (default on everywhere)",
+    "expiry_recheck_minutes": "R550: at most one store re-read per overdue subscription in this many minutes (default 60)",
     "plan_first_cycle_weekly": "R548: the first month of a NEW purchase is released in four weekly parts (later months at once); unset = the stage default (QA on, prod off)",
     "upload_optimise_on": "R435: the apps may make a smaller copy of a video attached to ONE Create before sending it (My media stays the original); unset = the stage default (QA on, prod off)",
     "experimental_refund_on": "R277: one goodwill refund per account for an experimental video (default off: nothing offered)", "experimental_refund_days": "R277: days after a video finished that the refund can be asked for (default 14)",
@@ -112,6 +114,7 @@ def config_cmd(a) -> None:
     os.environ["PLANS_DIAGRAM_V3_ON_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R541: the stage default of diagram_v3_on (plans_feature.py)
     os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the stage default of upload_optimise_on (plans_feature.py)
     os.environ["PLANS_PLAN_ABUSE_GUARD_DEFAULT"] = os.environ["PLANS_FIRST_CYCLE_WEEKLY_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R548: the stage defaults of plan_abuse_guard_on and plan_first_cycle_weekly (plans_feature.py)
+    os.environ["PLANS_NEVER_ZERO_DEFAULT"] = "1"   # R550: the stage default of never_zero_on (plans_feature.py): on everywhere
     ssm, name = session.client("ssm"), f"/videomk/{a.stage}/plans/config"
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"
     os.environ["PLANS_MEDIA_INVARIANT_DEFAULT"], os.environ["PLANS_TEXT_BACKDROPS_DEFAULT"] = ("0" if a.stage == "prod" else "1"), ("0" if a.stage == "prod" else "1")   # R424: the stage defaults the deployed functions get (plans_feature.py), so `config show` says what they do

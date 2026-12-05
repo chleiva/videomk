@@ -56,24 +56,40 @@ def _num(v: Any) -> Optional[int]:
     return None if v is None else int(v)
 
 
+def never_zero() -> bool:
+    """R550 (docs/NEVER_ZERO_CREDITS_R550.md): the knob `never_zero_on`."""
+    try:
+        return bool(plans.config().get("never_zero_on"))
+    except Exception:   # noqa: BLE001 - a config that cannot be read must not end anybody's plan
+        return True
+
+
+def store_managed(item: Optional[Dict[str, Any]]) -> bool:
+    """A plan that a store (Google, Apple, web) manages: only the store ends it. Admin plans (staff, testers, review accounts) have their own end date and are ended by the clock."""
+    return bool(item) and item.get("source") in ("google", "apple", "web")
+
+
 def evaluate(item: Optional[Dict[str, Any]], *, now: Optional[float] = None, unlimited: bool = False) -> Dict[str, Any]:
     """Pure: the record (or None) -> what applies at `now`."""
     now = time.time() if now is None else now
     out: Dict[str, Any] = {"plan": "free", "state": "active", "source": None, "interval": None, "anchor": None, "period_start": None, "period_end": None, "grace_until": None,
-                           "renews": False, "product_id": None, "record_plan": None, "unlimited": bool(unlimited), "grants_credits": False, "first_pct": None, "first_cycle": False}
+                           "renews": False, "product_id": None, "record_plan": None, "unlimited": bool(unlimited), "grants_credits": False, "first_pct": None, "first_cycle": False, "verifying": False}
     if item and item.get("plan") in plans.PLANS and item.get("plan") != "free":
         state = item.get("state") if item.get("state") in STATES else "expired"
         end, grace = _num(item.get("period_end")), _num(item.get("grace_until"))
+        verifying = False
         if state in ("active", "grace"):
             if end is None or now < end:
                 state = "active" if state == "active" else "grace"
             elif grace is not None and now < grace:
                 state = "grace"
+            elif store_managed(item) and never_zero():
+                verifying = True   # R550: our clock never ends a plan the STORE manages: the period is over but no store message says it ended (a renewal that is late, a notification that failed): rights and credits stay, the sweep re-reads the store
             else:
                 state = "expired"
         out.update({"record_plan": item["plan"], "state": state, "source": item.get("source"), "interval": item.get("interval"), "anchor": _num(item.get("anchor")),
                     "period_start": _num(item.get("period_start")), "period_end": end, "grace_until": grace, "renews": bool(item.get("renews")), "product_id": item.get("product_id"),
-                    "first_pct": _num(item.get("first_pct")), "first_cycle": bool(item.get("first_cycle"))})   # R548: the share of the first bundle (an upgrade inside a paid month) and the first month of a new purchase
+                    "first_pct": _num(item.get("first_pct")), "first_cycle": bool(item.get("first_cycle")), "verifying": verifying})   # R548: the share of the first bundle (an upgrade inside a paid month) and the first month of a new purchase
         if state in ("active", "grace"):
             out["plan"], out["grants_credits"] = item["plan"], True
     if out["plan"] != "max" and unlimited:   # staff and test accounts: every right, no plan credits (they are never charged)
@@ -154,5 +170,5 @@ def public(ent: Dict[str, Any]) -> Dict[str, Any]:
         return None if v is None else datetime.fromtimestamp(int(v), timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {"id": ent["plan"], "name": plans.PLANS[ent["plan"]]["name"], "state": ent["state"], "source": ent["source"], "managed_by": ent["source"], "interval": ent["interval"],
             "period_start": iso(ent["period_start"]), "period_end": iso(ent["period_end"]), "grace_until": iso(ent["grace_until"]), "renews": ent["renews"],
-            "previous_plan": ent["record_plan"] if ent["record_plan"] and ent["record_plan"] != ent["plan"] else None, "test_account": ent["unlimited"],
+            "previous_plan": ent["record_plan"] if ent["record_plan"] and ent["record_plan"] != ent["plan"] else None, "test_account": ent["unlimited"], "verifying": bool(ent.get("verifying")),
             "can_upgrade": plans.PURCHASES_LIVE}

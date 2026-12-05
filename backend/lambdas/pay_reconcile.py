@@ -11,6 +11,7 @@ import time
 from typing import Any, Dict, List
 
 from boto3.dynamodb.conditions import Attr
+from botocore.exceptions import ClientError
 
 from common import entitlements, pay_apple, pay_engine as eng, pay_google, pay_metrics, pay_stripe, plans
 
@@ -92,6 +93,8 @@ def run(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any
             except Exception:   # noqa: BLE001 - one subscription's failure never stops the rest
                 logger.exception("PAY_RECONCILE_READ_FAILED channel=%s sub=%s", channel, str(sub["store_sub"])[:12])
                 errors += 1
+                if eng.overdue(sub, now):   # R550: a paying subscription is past its period and the store could not be asked: it KEEPS its plan and credits; this is the alarm
+                    pay_metrics.emit("ExpiryCheckUnreachable")
                 continue
             if upd is None:
                 continue
@@ -124,6 +127,79 @@ def run(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any
     return {"checked": checked, "mismatches": mismatches, "errors": errors}
 
 
+SWEEP_AFTER_S = 300   # R550: a live row is looked at once its period has been over this long (a renewal message normally arrives in seconds)
+
+
+def sweep(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any = None) -> Dict[str, Any]:
+    """R550 (docs/NEVER_ZERO_CREDITS_R550.md): the safety net for a late or lost renewal. Every subscription that our rows call live but whose period is over (plus Play purchases that are paid but have no end date yet)
+    is re-read from the STORE, at most once per `expiry_recheck_minutes` each, and what the store says is applied: renewed -> the plan is extended (the credits are granted once per month by their own keys), ended
+    (expired, revoked, refunded) -> it ends and the unused plan credits go. A store that cannot be asked changes NOTHING (the plan and credits stay) and raises ExpiryCheckUnreachable (alarm). Runs every 30 minutes;
+    never loops: one read per candidate per run, behind the hourly limit."""
+    now = time.time() if now is None else now
+    out = {"candidates": 0, "checked": 0, "renewed": 0, "ended": 0, "unreachable": 0, "limited": 0, "skipped": 0}
+    cfg = plans.config()
+    if not cfg.get("never_zero_on"):
+        return {**out, "off": True}
+    cut = int(now) - int(cfg.get("expiry_recheck_minutes") or 60) * 60
+    gclient, aclient = google, apple
+    for channel in ("web", "google", "apple"):
+        rows = _subs(channel)
+        if channel == "google" and rows and not cfg["purchases_google_on"]:
+            continue
+        if channel == "apple" and rows and not cfg["purchases_apple_on"]:
+            continue
+        for sub in rows:
+            late = eng.overdue(sub, now) and now - int(sub["period_end"]) >= SWEEP_AFTER_S
+            waiting = sub.get("state") == "pending" and bool(sub.get("pending_reason"))
+            if not (late or waiting):
+                continue
+            out["candidates"] += 1
+            try:   # the hourly limit: the attempt is recorded first (an outage is retried in an hour, not in a loop)
+                eng.table().update_item(Key={"pk": sub["pk"], "sk": "META"}, UpdateExpression="SET last_recheck_at = :n", ConditionExpression="attribute_exists(pk) AND (attribute_not_exists(last_recheck_at) OR last_recheck_at <= :cut)",
+                                        ExpressionAttributeValues={":n": int(now), ":cut": cut})
+            except ClientError as e:
+                if not eng._cancelled(e):
+                    raise
+                out["limited"] += 1
+                continue
+            try:
+                if channel == "web":
+                    upd = pay_stripe.snapshot(stripe_client, sub["store_sub"], now=now, user_hint=sub["user_id"])
+                elif channel == "apple":
+                    if callable(aclient) and not hasattr(aclient, "status_of"):
+                        aclient = aclient()
+                    if aclient is None or not sub.get("original_transaction_id"):
+                        out["skipped"] += 1
+                        continue
+                    upd, _why = pay_apple.snapshot(aclient, sub["original_transaction_id"], sub.get("apple_env") or pay_apple.SANDBOX, now=now, user_hint=sub["user_id"])
+                else:
+                    if callable(gclient) and not hasattr(gclient, "get_subscription"):
+                        gclient = gclient()
+                    if gclient is None:
+                        out["skipped"] += 1
+                        continue
+                    upd, _raw, _ = pay_google.snapshot(gclient, sub["purchase_token"], now=now, user_hint=sub["user_id"])
+            except Exception:   # noqa: BLE001 - the store could not be asked: KEEP the plan, say so loudly
+                logger.exception("PAY_EXPIRY_CHECK_UNREACHABLE channel=%s sub=%s", channel, str(sub["store_sub"])[:12])
+                out["unreachable"] += 1
+                pay_metrics.emit("ExpiryCheckUnreachable")
+                continue
+            out["checked"] += 1
+            pay_metrics.emit("ExpiryRechecked")
+            if upd is None:
+                out["skipped"] += 1
+                continue
+            eng.apply_update(upd, now=now)
+            if upd.state in eng.LIVE and upd.period_end is not None and int(upd.period_end) > now and late:
+                out["renewed"] += 1
+                pay_metrics.emit("LateRenewalApplied")
+                pay_metrics.emit("ReconcileMismatch")   # a renewal message did not arrive in time: events may be getting lost
+            elif upd.state in ("expired", "refunded", "revoked"):
+                out["ended"] += 1
+                pay_metrics.emit("ExpiryConfirmed")
+    return out
+
+
 def _refund_duplicate(stripe_client: Any, pk: str, now: float, google: Any = None) -> None:
     sub = eng._get(pk)
     if not sub or sub.get("channel") not in ("web", "google") or sub.get("state") not in eng.LIVE:
@@ -150,6 +226,10 @@ def _refund_duplicate(stripe_client: Any, pk: str, now: float, google: Any = Non
 
 
 def handler(event: Any = None, context: Any = None) -> Dict[str, Any]:
+    if isinstance(event, dict) and event.get("mode") == "expiry_sweep":   # R550: the half-hourly rule
+        res = sweep(client(), google_client, apple=apple_client)
+        logger.info("PAY_EXPIRY_SWEEP %s", res)
+        return res
     out = run(client(), google_client, apple=apple_client)
     logger.info("PAY_RECONCILE %s", out)
     return out

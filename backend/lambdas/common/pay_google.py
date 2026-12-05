@@ -349,6 +349,9 @@ def line_item(sub: Dict[str, Any]) -> Dict[str, Any]:
     return items[0] if items else {}
 
 
+LIVE_PLAY_STATES = ("SUBSCRIPTION_STATE_ACTIVE", "SUBSCRIPTION_STATE_CANCELED", "SUBSCRIPTION_STATE_IN_GRACE_PERIOD")
+
+
 def state_of(sub: Dict[str, Any], *, now: float) -> Tuple[str, Optional[int], Optional[int], bool]:
     """(our state, period_end, grace_until, renews) from a Play subscription (design 3.3). A cancelled subscription keeps its rights until it expires. Grace: Play extends `expiryTime` through it.
     On hold and paused: no rights. A subscription that Play replaced with another (upgrade, downgrade) has ended."""
@@ -413,7 +416,8 @@ def snapshot(client: Any, token: str, *, now: float, user_hint: Optional[str] = 
         channel=CHANNEL, store_sub=sid, user=user, sku=row["id"], state=state, period_start=int(period_start), period_end=end, snapshot_at=int(now), renews=renews, grace_until=grace_until,
         orig_start=start, change_at=int(start if linked else now), env="test" if sub.get("testPurchase") is not None else "prod", last_order=str(order) if order else None,
         paid_at=None, replaces=sub_id(str(linked)) if linked else None,
-        extra={"purchase_token": token, "product": product, "base_plan": base, "ack": str(sub.get("acknowledgementState") or ""), **({"linked_from": sub_id(str(linked))} if linked else {})})
+        extra={"purchase_token": token, "product": product, "base_plan": base, "ack": str(sub.get("acknowledgementState") or ""), **({"linked_from": sub_id(str(linked))} if linked else {}),
+               **({"pending_reason": "no_expiry"} if state == "pending" and str(sub.get("subscriptionState") or "") in LIVE_PLAY_STATES else {})})   # R550: Play calls it paid but gave no end date yet (not a purchase awaiting payment)
     return upd, sub, None
 
 
