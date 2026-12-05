@@ -162,7 +162,7 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
         if ent.get("record_plan"):   # there was a plan: its credits end with it
             if ent.get("state") == "hold" and entitlements.never_zero():   # R551: a plan on hold (the store is retrying the payment) has no rights, but the credits it already granted stay until they end by their own date; only the store ending it (expired, refunded, revoked) takes them
                 return 0
-            revoke_plan_credits(user_id, now=now)
+            revoke_plan_credits(user_id, now=now, why="refund" if ent.get("state") in ("refunded", "revoked") else "lapse")
         return 0
     p, anchor, tn = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now), _table().name
     if now < anchor:
@@ -174,6 +174,8 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
     while entitlements.add_months(anchor, k_now + 1) <= now:
         k_now += 1
     base = f"PLAN#{p['id']}#{anchor}#"
+    if entitlements.never_zero():
+        restore_lapsed_plan_credits(user_id, p, anchor, now=now)   # R552: the plan is active again inside the cycle it paid for: what a transient lapse took back (and was not spent) comes back first
     done = {x["sk"] for x in _table().query(KeyConditionExpression=Key("user_id").eq(user_id) & Key("sk").begins_with(base), ConsistentRead=True)["Items"]}
     granted = 0
     for k in range(max(0, k_now - int(p["rollover_months"])), k_now + 1):
@@ -278,21 +280,58 @@ def next_plan_release(ent: Dict[str, Any], *, now: float) -> Dict[str, Any]:
     return {}
 
 
-def revoke_plan_credits(user_id: str, *, now: Optional[float] = None) -> int:
-    """Remove the unused plan credits (a refund, or a plan that ended). Only what is still there is taken: a balance never goes below zero. Returns how many were removed."""
+def revoke_plan_credits(user_id: str, *, now: Optional[float] = None, why: str = "refund") -> int:
+    """Remove the unused plan credits (a refund, or a plan that ended). Only what is still there is taken: a balance never goes below zero. Returns how many were removed.
+    R552: `why` is written on the bucket: "lapse" (the plan ended or was held by the store's word: it can come back if the same paid cycle is active again) or "refund" (refund, dispute, revoke, withdrawal: never comes back by itself)."""
     now = time.time() if now is None else now
     removed = 0
     for b in _live_buckets(user_id, now):
         if b["kind"] != "plan":
             continue
         try:
-            res = _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :z, revoked = :n, revoked_at = :t", ConditionExpression="remaining > :z",
-                                       ExpressionAttributeValues={":z": 0, ":n": int(b["remaining"]), ":t": int(now)}, ReturnValues="UPDATED_OLD")
+            res = _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :z, revoked = :n, revoked_at = :t, revoked_why = :w", ConditionExpression="remaining > :z",
+                                       ExpressionAttributeValues={":z": 0, ":n": int(b["remaining"]), ":t": int(now), ":w": why}, ReturnValues="UPDATED_OLD")
             removed += int((res.get("Attributes") or {}).get("remaining") or 0)
         except ClientError as e:
             if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
                 raise
     return removed
+
+
+def restore_lapsed_plan_credits(user_id: str, p: Dict[str, Any], anchor: int, *, now: float, only_untagged: bool = False, dry: bool = False) -> int:
+    """R552 (docs/RESTORE_AFTER_LAPSE_R552.md): the plan `p` is ACTIVE again with the same anchor, so the same paid cycle: the unspent credits that a lapse (the store said expired for a moment, a token swap) took back
+    return. Only buckets of this plan and anchor, revoked with why "lapse" (a refund is never undone here), not yet ended by their own date; at most what was revoked (spent credits stay spent: a revoked bucket has
+    nothing left to spend), within the plan's cap. One bundle per paid cycle: the bucket is the cycle's own, the PLAN# markers are untouched. Idempotent (conditional on the bucket still being revoked and empty).
+    `only_untagged` (the repair script): also buckets revoked before R552 wrote `revoked_why`. Returns the credits that came back (dry: that would come back)."""
+    cap = plans.scaled(p["credits_cap"])
+    have = sum(int(b["remaining"]) for b in _live_buckets(user_id, now) if b["kind"] == "plan")
+    back = 0
+    for b in _table().query(KeyConditionExpression=Key("user_id").eq(user_id) & Key("sk").begins_with("B#"), ConsistentRead=True)["Items"]:
+        if b.get("kind") != "plan" or b.get("plan") != p["id"] or int(b.get("revoked") or 0) <= 0 or int(b.get("remaining") or 0) != 0 or int(b.get("expires_at") or 0) <= now:
+            continue
+        if not str(b["sk"]).split("#", 3)[-1].startswith(f"{p['id']}-{int(anchor)}-"):
+            continue   # another subscription's cycle (a new anchor gets its own bundle, by the store's real billing periods)
+        why = b.get("revoked_why")
+        if why != "lapse" and not (why is None and only_untagged):
+            continue
+        take = min(int(b["revoked"]), max(0, cap - have - back))
+        if take <= 0:
+            continue
+        if dry:
+            back += take
+            continue
+        left = int(b["revoked"]) - take
+        try:
+            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, ConditionExpression="remaining = :z AND revoked = :r",
+                                 UpdateExpression="SET remaining = :t, restored_at = :n, restored_total = if_not_exists(restored_total, :z) + :t" + (", revoked = :left" if left else " REMOVE revoked, revoked_at, revoked_why"),
+                                 ExpressionAttributeValues={":z": 0, ":r": int(b["revoked"]), ":t": take, ":n": int(now), **({":left": left} if left else {})})
+            back += take
+        except ClientError as e:
+            if e.response.get("Error", {}).get("Code") != "ConditionalCheckFailedException":
+                raise
+    if back and not dry:
+        logger.warning("PLAN_CREDITS_RESTORED user_tag=%s plan=%s credits=%s", plans.user_tag(user_id), p["id"], back)
+    return back
 
 
 def restore_plan_credits(user_id: str, *, now: Optional[float] = None, since: Optional[int] = None) -> int:
@@ -307,7 +346,7 @@ def restore_plan_credits(user_id: str, *, now: Optional[float] = None, since: Op
         if since is not None and b.get("revoked_at") is not None and int(b["revoked_at"]) < int(since):
             continue
         try:
-            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :r REMOVE revoked, revoked_at", ConditionExpression="remaining = :z AND revoked = :r",
+            _table().update_item(Key={"user_id": user_id, "sk": b["sk"]}, UpdateExpression="SET remaining = :r REMOVE revoked, revoked_at, revoked_why", ConditionExpression="remaining = :z AND revoked = :r",
                                  ExpressionAttributeValues={":z": 0, ":r": int(b["revoked"])})
             back += int(b["revoked"])
         except ClientError as e:

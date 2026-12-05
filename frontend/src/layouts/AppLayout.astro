@@ -57,6 +57,8 @@ const tr = (k: string) => translate(k, "en");   // build-time English; the brows
 				};
 				void paint();
 				window.addEventListener("vmk-locale", () => void paint());
+				const { watchWallet } = await import("../lib/walletSync");   // R552: the card follows the live balance (tab back, every minute while visible, and after any refusal or plan change)
+				watchWallet(() => void paint());
 			}
 		</script>
 	</head>

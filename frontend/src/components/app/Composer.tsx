@@ -92,6 +92,7 @@ import { attachAccept, planFiles, uploadLabelKey } from "../../lib/attachRoute";
 import { fromClip, fromLib, fromPhoto, fromPrep, fromWhole } from "../../lib/attachItems";
 import { directDeps } from "../../lib/uploadDeps";
 import { useLocale } from "../../lib/useLocale";
+import { walletChanged, watchWallet } from "../../lib/walletSync";
 import { deletePhotos, isVideo } from "../../lib/library";
 import type { Photo } from "../../lib/library";
 
@@ -312,6 +313,15 @@ export default function Composer() {
     setLibPicks(handed); setOrder((o) => [...o, ...handed.map((p) => `l:${p.id}`)]);
     return () => { alive = false; dict.current?.stop(); urls.current.forEach((u) => URL.revokeObjectURL(u)); };
   }, []);
+
+  // R552: one live balance. Create's own copy of the wallet follows the server like the sidebar card: tab back, every minute, any announced change; and a refusal for credits ("You need N and have M") announces
+  // itself so the sidebar card reads again at once (it used to keep the number it read when the page opened).
+  useEffect(() => {
+    let alive = true;
+    const off = watchWallet(() => { void getWallet().then((w) => { if (alive && w) setWallet(w); }); });
+    return () => { alive = false; off(); };
+  }, []);
+  useEffect(() => { if (stage.k === "short") walletChanged(); }, [stage.k]);
 
   // W2.3 (docs/MAKE_ANOTHER.md): `?from=<video>`: the words, the My media items that still exist and every choice of that video (voice, pace, music, look, background), with the
   // chip's one change (`aspect`, `minutes`, `language`) on top. Once, as soon as Create's options are known; nothing is sent: the price is shown and Create waits as always.
