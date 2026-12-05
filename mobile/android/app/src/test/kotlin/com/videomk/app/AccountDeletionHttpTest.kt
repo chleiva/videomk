@@ -245,8 +245,15 @@ class LocalWipeTest {
         assertTrue("run from the module folder", src.isDirectory)
         val names = src.walkTopDown().filter { it.extension == "kt" }.flatMap { f -> Regex("""getSharedPreferences\("([^"]+)"""").findAll(f.readText()).map { it.groupValues[1] } }.toSet()
         assertTrue(names.isNotEmpty())
-        assertTrue("unlisted: ${names - LocalDataWiper.PREFERENCE_FILES.toSet()}", LocalDataWiper.PREFERENCE_FILES.containsAll(names))
+        val unlisted = names.filter { it !in LocalDataWiper.PREFERENCE_FILES && LocalDataWiper.PREFERENCE_PREFIXES.none { p -> it == p } }   // a per-account name is listed by its prefix (R549)
+        assertTrue("unlisted: $unlisted", unlisted.isEmpty())
         assertTrue(LocalDataWiper.PREFERENCE_FILES.contains("vmk_session"))   // the encrypted token file (SecureTokenStore.FILE)
+    }
+
+    @Test fun `the per-account pending purchase marker is wiped by prefix`() {
+        assertTrue(LocalDataWiper.PREFERENCE_PREFIXES.contains("vmk_pending_marker_"))
+        val w = File("src/main/kotlin/com/videomk/app/data/LocalDataWiper.kt").readText()
+        assertTrue(w.contains("PREFERENCE_PREFIXES.any { n.startsWith(it) }") && w.contains("deleteSharedPreferences(n)"))
     }
 
     @Test fun `no code outside the wiper stores data in a place it does not clear`() {

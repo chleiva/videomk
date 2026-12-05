@@ -33,6 +33,9 @@ object LocalDataWiper {
     /** The preference files the app writes (see PhotoSettings, CreatePrefsStore, SecureTokenStore). Anything else the app may add must be listed here (the wiper test checks the sources for getSharedPreferences). */
     val PREFERENCE_FILES = listOf("videomk_settings", "vmk_consents", "videomk_create", "vmk_session", "app_language", "videomk_rating", "vmk_notify", "better_dictation", "own_media_only", "first_run", "videomk_caps", "vmk_ai_consent", "long_video", "raw_video_speed", "upload_quality", "upload_optimise_speed", "video_eta", "vmk_pending_purchases", "create_draft_meta", "dictation_earcons")
 
+    /** R549: per-account preference files whose name continues with the account id (R545 `vmk_pending_marker_<id>`): every file with such a prefix goes, whichever account wrote it. */
+    val PREFERENCE_PREFIXES = listOf("vmk_pending_marker_")
+
     suspend fun wipe(context: Context, stopWork: () -> Unit, clearTokens: () -> Unit, deckCache: File? = null) = withContext(Dispatchers.IO) {
         val app = context.applicationContext
         val s = WipeSteps()
@@ -44,6 +47,12 @@ object LocalDataWiper {
             for (name in PREFERENCE_FILES) {
                 app.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()   // the open instance is emptied too, then the file goes
                 app.deleteSharedPreferences(name)
+            }
+        }
+        s.step("prefs-per-account") {
+            val dir = File(app.applicationInfo.dataDir, "shared_prefs")
+            dir.listFiles()?.map { it.name.removeSuffix(".xml") }?.filter { n -> PREFERENCE_PREFIXES.any { n.startsWith(it) } }?.forEach { n ->
+                app.getSharedPreferences(n, Context.MODE_PRIVATE).edit().clear().commit(); app.deleteSharedPreferences(n)
             }
         }
         s.step("deck-cache") { deckCache?.let { check(it.deleteRecursively() || !it.exists()) } }   // the temporary copy of a presentation being uploaded (also inside the cache folder below)
