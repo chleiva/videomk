@@ -202,6 +202,17 @@ def made_with(language: Optional[str]) -> str:
     return _MADE_WITH.get(str(language or "en").lower()[:2], _MADE_WITH["en"])
 
 
+# R556: the small line over the word in the watermark lockup ('Made with' / VideoMK). Short on purpose; the brand stays in Latin letters. ko / ja are machine-chosen: docs/I18N_KO_JA_REVIEW.md.
+# A language with no natural short phrase here (fi, whose 'tehty VideoMK:lla' is a suffix) uses the English line.
+_MADE_WITH_LINE = {"en": "Made with", "es": "Hecho con", "fr": "Fait avec", "de": "Erstellt mit", "it": "Creato con", "pt": "Feito com", "nl": "Gemaakt met", "pl": "Stworzono w",
+                   "ko": "제작", "ja": "制作"}
+
+
+def made_with_line(language: Optional[str]) -> str:
+    """The small line above 'VideoMK' in the watermark lockup, in the video's language (English for a language without one)."""
+    return _MADE_WITH_LINE.get(str(language or "en").lower()[:2], _MADE_WITH_LINE["en"])
+
+
 def _small_text(text: Any, limit: int) -> str:
     """Slice 4 of docs/AI_FLOW_REDESIGN.md: the request as a small step may see it (common/creative_brief.small_text): knob off = the first `limit` characters, as before."""
     from common import creative_brief

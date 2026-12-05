@@ -10,7 +10,7 @@ import os
 from functools import lru_cache
 from typing import Any, Callable, Dict, Optional, Tuple
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from . import watermark_spec as ws
 from .frame import Frame
@@ -35,6 +35,57 @@ def _fit(img: Image.Image, w: int, h: int) -> Image.Image:
 @lru_cache(maxsize=8)
 def _source(kind: str) -> Image.Image:
     return Image.open(os.path.join(ASSETS, f"{kind}.png")).convert("RGBA")
+
+
+# R556: 'Made with' over the lockup's word. Geometry of assets/watermark/lockup.png (4369 x 1024): the word spans columns 1388..4368 and rows 394..931 (capitals 537 px tall), the stars end at column 1120,
+# so the free band above the word (rows 0..394) holds a line without changing the lockup's box: every placement, pin and zone stays exactly as it was.
+_WORD_RIGHT, _WORD_TOP, _WORD_CAP = 4368, 394, 537
+MADE_WITH_SHARE = 0.55      # size of the small line against the word's capitals
+MADE_WITH_GAP = 72          # source px between the small line's baseline (bottom) and the word's top
+MADE_WITH_ALPHA = 232       # of 255: the line is a little lighter than the word (the lockup's own opacity applies on top)
+FONTS = os.path.join(os.path.dirname(__file__), "assets", "fonts")
+
+
+def _line_font(text: str, size: int) -> ImageFont.FreeTypeFont:
+    """Inter Regular for Latin; the bundled Noto Sans KR / JP Regular for Hangul / kana and ideographs (the brand word stays Latin)."""
+    name = "Inter-Regular.ttf"
+    for ch in text:
+        o = ord(ch)
+        if 0xAC00 <= o <= 0xD7AF or 0x1100 <= o <= 0x11FF or 0x3130 <= o <= 0x318F:
+            name = "NotoSansKR-Regular.ttf"
+            break
+        if 0x3040 <= o <= 0x30FF or 0x4E00 <= o <= 0x9FFF:
+            name = "NotoSansJP-Regular.ttf"
+            break
+    return ImageFont.truetype(os.path.join(FONTS, name), size)
+
+
+@lru_cache(maxsize=16)
+def _lockup_with_line(text: str) -> Image.Image:
+    """The lockup artwork with `text` (small, right-aligned with the word, over it) drawn in white. The text's tallest glyph is MADE_WITH_SHARE of the word's capitals (CJK: a little less, its
+    glyphs are square), its bottom sits MADE_WITH_GAP over the word; it is never taller than the free band."""
+    src = _source("lockup").copy()
+    cjk = _line_font(text, 100).path.find("Inter") < 0
+    target = MADE_WITH_SHARE * _WORD_CAP * (1.0 if cjk else 1.04)   # 1.04: Inter's 'd' and 'h' rise a little over the capital height
+    size = 100
+    for _ in range(3):   # the glyph box scales with the font size: two refinements are plenty
+        f = _line_font(text, size)
+        b = f.getbbox(text)
+        size = max(8, int(round(size * target / max(1, b[3] - b[1]))))
+    f = _line_font(text, size)
+    b = f.getbbox(text)
+    top_free = 10
+    h = b[3] - b[1]
+    if h > _WORD_TOP - MADE_WITH_GAP - top_free:   # a very tall script: shrink to the band
+        f = _line_font(text, max(8, int(size * (_WORD_TOP - MADE_WITH_GAP - top_free) / h)))
+        b = f.getbbox(text)
+    layer = Image.new("RGBA", src.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    x = _WORD_RIGHT - (b[2] - b[0]) - b[0]
+    y = (_WORD_TOP - MADE_WITH_GAP) - b[3]
+    d.text((x, y), text, font=f, fill=(255, 255, 255, MADE_WITH_ALPHA))
+    src.alpha_composite(layer)
+    return src
 
 
 def _tint(mark: Image.Image, rgb: Tuple[int, int, int]) -> Image.Image:
@@ -91,7 +142,10 @@ class Watermark:
         x0, y0, x1, y1 = lay["rect"]
         w_px, h_px = max(2, int(round((x1 - x0) * scale))), max(2, int(round((y1 - y0) * scale)))
         key = ("custom:" + str(spec.get("hash") or spec.get("asset")) if logo is not None else spec.get("style", "mark"), w_px, h_px)
-        base = _fit(logo, w_px, h_px) if logo is not None else _fit(_source(spec.get("style", "mark")), w_px, h_px)
+        line = spec.get("made_with") if logo is None and spec.get("style") == "lockup" else None   # R556 (knob watermark_made_with_on): 'Made with' over the word, inside the same box
+        if line:
+            key = key + (line,)
+        base = _fit(logo, w_px, h_px) if logo is not None else _fit(_lockup_with_line(line) if line else _source(spec.get("style", "mark")), w_px, h_px)
         layer, pad = _with_shadow(base)
         op = float(spec.get("opacity", ws.DEFAULT_OPACITY))
         self.layer = _scaled_alpha(layer, op)

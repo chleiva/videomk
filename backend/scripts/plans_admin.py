@@ -112,6 +112,7 @@ def config_cmd(a) -> None:
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the stage default of maps_v2_on (plans_feature.py), so `config show` says what the functions do
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the stage default of flow_v2_on (plans_feature.py)
     os.environ["PLANS_DIAGRAM_V3_ON_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R541: the stage default of diagram_v3_on (plans_feature.py)
+    os.environ["PLANS_WATERMARK_MADE_WITH_ON_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R556: the stage default of watermark_made_with_on (plans_feature.py)
     os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the stage default of upload_optimise_on (plans_feature.py)
     os.environ["PLANS_PLAN_ABUSE_GUARD_DEFAULT"] = os.environ["PLANS_FIRST_CYCLE_WEEKLY_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R548: the stage defaults of plan_abuse_guard_on and plan_first_cycle_weekly (plans_feature.py)
     os.environ["PLANS_NEVER_ZERO_DEFAULT"] = "1"   # R551: the stage default of never_zero_on (plans_feature.py): on everywhere
@@ -250,6 +251,7 @@ def report_cmd(a) -> None:
     os.environ["PLANS_PICTURES_CHOICE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R521: the same for the picture choice
     os.environ["PLANS_ANIMATION_SETS_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R536: the same for the two animation sets
     os.environ["PLANS_MAPS_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R425: the same for maps v2
+    os.environ["PLANS_WATERMARK_MADE_WITH_ON_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R556: the same for the lockup line
     os.environ["PLANS_FLOW_V2_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R431: the same for flow v2
     os.environ["PLANS_UPLOAD_OPTIMISE_DEFAULT"] = "0" if a.stage == "prod" else "1"   # R435: the same for the upload optimiser
     os.environ["PLANS_REQUIRE_DEVICE_PROOF_DEFAULT"] = "1" if a.stage == "prod" else "0"

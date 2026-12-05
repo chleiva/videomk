@@ -92,3 +92,7 @@ report (ja two forms), phone (ja two forms). They do not change meaning.
 ## R549 (5 Dec 2026): out-of-credits action, ko and ja machine translated, needs review
 
 `oc_see_purchase` (strings_nudge.xml): en "See purchase status" ko "구매 상태 보기" ja "購入の状況を見る" (button on the locked Create screen while a purchase waits for confirmation).
+
+## R556 (5 Dec 2026): watermark small line over "VideoMK", ko and ja machine chosen, needs review
+
+`backend/lambdas/engine/language.py` `_MADE_WITH_LINE` (the small line over the Latin word "VideoMK" in the lockup, knob `watermark_made_with_on`): en "Made with" es "Hecho con" ko "제작" ja "制作". Read together with the word under it ("제작 / VideoMK", "制作 / VideoMK") it says "produced with/by VideoMK"; it follows the wording of the closing card ("VideoMK로 제작", "VideoMKで制作"). Machine chosen by Claude, not natively reviewed. A native speaker should say if "제작" / "制作" read naturally as a short label above a brand name, or if the English "Made with" is the better choice for the corner mark (the swap is one line in `_MADE_WITH_LINE`). Fonts: Noto Sans KR / JP Regular (bundled).

@@ -289,6 +289,8 @@ KNOBS: Dict[str, tuple] = {
     "flow_v2_on": (None, "bool", None, None),                    # R431: the `diagram` scene is laid out by engine/scenes/flow_v2.py (variant chosen from the content, the frame and the style by engine/flow_plan.py). Off: today's diagram, byte for byte
     # ---- R541 (docs/DIAGRAM_V3_R541.md): diagram v3. None = the stage default (PLANS_DIAGRAM_V3_ON_DEFAULT: "1" on QA, "0" in production until the lead flips it). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set diagram_v3_on true`
     "diagram_v3_on": (None, "bool", None, None),                 # R541: diagrams, versus, lists and icon rows are drawn with a hero, cards, thick tracks and the active item lit, on frosted cards over a relevant picture (engine/scenes/diagram_v3.py, engine/diagram_v3_plan.py); the planner refuses a weak diagram. Off: today's timeline and frames, byte for byte
+    # ---- R556 (docs/WATERMARK_MADE_WITH_R556.md): the VideoMK lockup carries a small 'Made with' line over its word. None = the stage default (PLANS_WATERMARK_MADE_WITH_ON_DEFAULT: "1" on QA, "0" in production until the owner has seen samples). Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set watermark_made_with_on true`
+    "watermark_made_with_on": (None, "bool", None, None),        # R556: the lockup of the 'videomk' mode (forced on Free, lockup style, 'moments') shows 'Made with' (the video's language) over 'VideoMK', right-aligned, smaller and lighter, same box and corner (engine/watermark.py). 'none' and 'custom' unchanged. Off: today's output, byte for byte
     "sourcing_allow_by_sa": (False, "bool", None, None),         # R427: also use CC BY-SA pictures (Openverse, Commons), credit on the frame and in the description. OFF everywhere pending counsel; only read while sourcing_v2_on is on. Never NC, never ND, never GFDL
     # ---- R428 (docs/SFX_LIBRARY_R428.md): the sound-effects library. OFF on QA and in production until the owner has listened to a sample. Travels with the `ai_*` knobs. No deploy: `plans_admin.py config set sfx_library_on true`
     "sfx_library_on": (False, "bool", None, None),               # R428: True: a video gets a few clean library effects (a soft impact or transition at a chapter start; with the Social style also a tick, a shutter, a pin, a marker stroke, typing) at most one per 12 s, never in the first 2 s, never in loud speech, 8 dB under the speech level and ducked 12 dB under narration; Editorial style, reduced motion and "effects off" are silence. Off: the sound of today, byte for byte
@@ -541,6 +543,8 @@ def clean_config(raw: Any) -> Dict[str, Any]:
         out["flow_v2_on"] = os.environ.get("PLANS_FLOW_V2_DEFAULT", "0") == "1"
     if out["diagram_v3_on"] is None:   # R541: the same (the stage default PLANS_DIAGRAM_V3_ON_DEFAULT: "1" on QA, "0" in production)
         out["diagram_v3_on"] = os.environ.get("PLANS_DIAGRAM_V3_ON_DEFAULT", "0") == "1"
+    if out["watermark_made_with_on"] is None:   # R556: the same (the stage default PLANS_WATERMARK_MADE_WITH_ON_DEFAULT: "1" on QA, "0" in production)
+        out["watermark_made_with_on"] = os.environ.get("PLANS_WATERMARK_MADE_WITH_ON_DEFAULT", "0") == "1"
     return out
 
 

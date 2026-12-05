@@ -257,6 +257,9 @@ def spec_of(tl: Dict[str, Any], override: Any = _UNSET) -> Optional[Dict[str, An
     spec = ws.parse(tl.get("watermark") if override is _UNSET else override, strict=False)
     if not spec or spec["mode"] == "none":
         return None
+    if override is not _UNSET:   # an export with a spec of its own (a re-export after a plan change): the same one-line rule as the timeline step (R556; knob off = no line)
+        from .timeline import with_made_with
+        spec = with_made_with(spec, tl.get("language"))
     if spec.get("mode") == "videomk" and spec.get("presence") == "moments" and "windows" not in spec:
         spec = {**spec, "windows": ws.moments(tl["scenes"], float(tl["duration"]), 0.0)}
     return spec

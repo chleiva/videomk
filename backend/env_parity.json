@@ -95,6 +95,13 @@
    "why": "Production has the device-proof API (deviceProof=1), QA does not, so that path is never exercised on QA. Low priority: add deviceProof=1 to the QA deploy flags. Does not change a video."
   },
   {
+   "key": "knob:watermark_made_with_on",
+   "qa": "true",
+   "prod": "false",
+   "decision": "align",
+   "why": "CHANGES THE VIDEO (R556): the VideoMK lockup shows a small 'Made with' line over its word on QA; today's lockup in production until the owner has seen the samples. Turn on in production with plans_admin.py config set watermark_made_with_on true once approved."
+  },
+  {
    "key": "knob:diagram_v3_on",
    "qa": "true",
    "prod": "false",

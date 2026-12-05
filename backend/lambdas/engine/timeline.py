@@ -124,6 +124,16 @@ def plan_brand(plan: Dict[str, Any], scenes: List[Dict[str, Any]]) -> Any:
     return rec
 
 
+def with_made_with(wm: Any, language: Any) -> Any:
+    """R556 (docs/WATERMARK_MADE_WITH_R556.md): with the knob `watermark_made_with_on` the VideoMK lockup carries a small 'Made with' line over its word, in the video's language. Knob off, any
+    other mode or style (none, custom, the mark alone), or a spec that already has the line: `wm` as it is, so the output is exactly today's."""
+    if not isinstance(wm, dict) or wm.get("mode") != "videomk" or wm.get("style") != "lockup" or wm.get("made_with") or not ai_knobs.on("watermark_made_with_on"):
+        return wm
+    from . import language as lang_mod
+
+    return {**wm, "made_with": lang_mod.made_with_line(language)}
+
+
 def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: float, split_geo: Any = None) -> Any:
     """The timeline's `watermark` entry: the plan's option copied through (docs/WATERMARK.md): none/absent = nothing added anywhere (None). A mark that comes and goes gets its
     appearances fixed here, once, for the whole video (the content only: the closing card is appended after it by the final stage). Also the entry of a recording-led timeline
@@ -131,6 +141,7 @@ def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: fl
     wm = watermark_spec.parse(plan.get("watermark"), strict=False)
     if wm and wm["mode"] == "none":
         wm = None
+    wm = with_made_with(wm, plan.get("language"))
     if wm and wm.get("mode") == "videomk" and wm.get("presence") == "moments":
         wm = {**wm, "windows": watermark_spec.moments(scenes, total, 0.0)}
     if wm and split_geo:   # R512 (5, docs/QA_DEFECTS7_R512.md): a split recording's mark keeps clear of the person's panel, its caption chip and the headline (QA R510: bottom right sat over the person with the panel on the right)

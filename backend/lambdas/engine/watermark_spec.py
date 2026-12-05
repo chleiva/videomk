@@ -134,11 +134,25 @@ def parse(raw: Any, *, strict: bool = True) -> Optional[Dict[str, Any]]:
         zones = clean_zones(raw.get("zones"))
         if zones:   # R512 (5): the protected zones of a video whose layout is not the plain frame (a split recording: the person's panel with its caption chip, the headline), written by the timeline
             out["zones"] = zones
+        mw = clean_made_with(raw.get("made_with"))
+        if mw and mode == "videomk" and style == "lockup":   # R556: the small line above the word, written by the timeline step when the knob watermark_made_with_on is on; absent = today's lockup, byte for byte
+            out["made_with"] = mw
         if mode == "custom" and isinstance(raw.get("asset"), str):
             out["asset"] = raw["asset"]
             if isinstance(raw.get("hash"), str):
                 out["hash"] = raw["hash"][:40]
     return out
+
+
+MADE_WITH_MAX = 24
+
+
+def clean_made_with(v: Any) -> str:
+    """R556: the small line over the lockup's word ('Made with'), a short plain string: no control characters, at most MADE_WITH_MAX characters; anything else is ''."""
+    if not isinstance(v, str):
+        return ""
+    s = "".join(ch for ch in v if ch.isprintable()).strip()
+    return s[:MADE_WITH_MAX]
 
 
 # ----------------------------------------------------------------------------- presence 'moments': when the mark is on screen
