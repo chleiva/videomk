@@ -57,7 +57,7 @@ def _num(v: Any) -> Optional[int]:
 
 
 def never_zero() -> bool:
-    """R550 (docs/NEVER_ZERO_CREDITS_R550.md): the knob `never_zero_on`."""
+    """R551 (docs/NEVER_ZERO_CREDITS_R551.md): the knob `never_zero_on`."""
     try:
         return bool(plans.config().get("never_zero_on"))
     except Exception:   # noqa: BLE001 - a config that cannot be read must not end anybody's plan
@@ -84,7 +84,7 @@ def evaluate(item: Optional[Dict[str, Any]], *, now: Optional[float] = None, unl
             elif grace is not None and now < grace:
                 state = "grace"
             elif store_managed(item) and never_zero():
-                verifying = True   # R550: our clock never ends a plan the STORE manages: the period is over but no store message says it ended (a renewal that is late, a notification that failed): rights and credits stay, the sweep re-reads the store
+                verifying = True   # R551: our clock never ends a plan the STORE manages: the period is over but no store message says it ended (a renewal that is late, a notification that failed): rights and credits stay, the sweep re-reads the store
             else:
                 state = "expired"
         out.update({"record_plan": item["plan"], "state": state, "source": item.get("source"), "interval": item.get("interval"), "anchor": _num(item.get("anchor")),

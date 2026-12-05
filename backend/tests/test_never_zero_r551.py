@@ -1,4 +1,4 @@
-"""R550 (docs/NEVER_ZERO_CREDITS_R550.md): a paying customer never loses the plan or the plan credits because of OUR clock, a delay, an outage or an out-of-order message. Only the store (Google) ending the
+"""R551 (docs/NEVER_ZERO_CREDITS_R551.md): a paying customer never loses the plan or the plan credits because of OUR clock, a delay, an outage or an out-of-order message. Only the store (Google) ending the
 subscription ends it. moto for DynamoDB, a fake Play, no network, no key, no spend. Both ledger scales (the `pay` fixture of the payments tests)."""
 import pytest
 

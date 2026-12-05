@@ -144,7 +144,7 @@ PROVISIONAL_S = 7 * 86400
 
 
 def _grant_end(ent: Dict[str, Any]) -> Optional[int]:
-    """The end that limits which months are released. R550: a plan whose period is over by our clock but that the store has not ended (`verifying`) still releases the cycle that begins at that end, and only that one (a week
+    """The end that limits which months are released. R551: a plan whose period is over by our clock but that the store has not ended (`verifying`) still releases the cycle that begins at that end, and only that one (a week
     of weekly parts at most): a renewal that is late never leaves a paying account with an empty plan, a store that never answers never gives a second month. Once per month key, so the real renewal grants nothing twice."""
     end = ent.get("period_end")
     if ent.get("verifying") and end is not None:
@@ -160,14 +160,14 @@ def ensure_plan_grants(user_id: str, ent: Dict[str, Any], *, now: Optional[float
     now = time.time() if now is None else now
     if not ent.get("grants_credits"):
         if ent.get("record_plan"):   # there was a plan: its credits end with it
-            if ent.get("state") == "hold" and entitlements.never_zero():   # R550: a plan on hold (the store is retrying the payment) has no rights, but the credits it already granted stay until they end by their own date; only the store ending it (expired, refunded, revoked) takes them
+            if ent.get("state") == "hold" and entitlements.never_zero():   # R551: a plan on hold (the store is retrying the payment) has no rights, but the credits it already granted stay until they end by their own date; only the store ending it (expired, refunded, revoked) takes them
                 return 0
             revoke_plan_credits(user_id, now=now)
         return 0
     p, anchor, tn = plans.PLANS[ent["plan"]], int(ent["anchor"] or ent["period_start"] or now), _table().name
     if now < anchor:
         return 0
-    pend = _grant_end(ent)   # R550: the period is over by our clock but the store has not said it ended: the plan runs on, and this cycle's bundle is released (once, by its own key, so the renewal that arrives later grants nothing twice; if the store says it ended, the unused credits are taken back)
+    pend = _grant_end(ent)   # R551: the period is over by our clock but the store has not said it ended: the plan runs on, and this cycle's bundle is released (once, by its own key, so the renewal that arrives later grants nothing twice; if the store says it ended, the unused credits are taken back)
     cfg = plans.config()
     weekly, guard, first_weekly = bool(cfg["plan_weekly_release"]), bool(cfg["plan_abuse_guard_on"]), bool(cfg["plan_first_cycle_weekly"])   # R548: the guard and the first-cycle release (docs/PLAN_CHANGE_ABUSE_R548.md)
     k_now = 0

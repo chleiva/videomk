@@ -163,7 +163,7 @@ class PayStack(Stack):
         queue.grant_send_messages(ghook)
         worker.add_event_source(sources.SqsEventSource(queue, batch_size=1, max_concurrency=2))   # one verified event at a time; SQS retries a failure, five tries then the dead-letter queue
         events.Rule(self, "DailyReconcile", schedule=events.Schedule.cron(minute="10", hour="3"), targets=[targets.LambdaFunction(recon, retry_attempts=1)])
-        events.Rule(self, "ExpirySweep", schedule=events.Schedule.rate(Duration.minutes(30)), targets=[targets.LambdaFunction(recon, event=events.RuleTargetInput.from_object({"mode": "expiry_sweep"}), retry_attempts=0)])   # R550: re-read the store for every live subscription whose period is over (at most once an hour each); never ends a plan by the clock
+        events.Rule(self, "ExpirySweep", schedule=events.Schedule.rate(Duration.minutes(30)), targets=[targets.LambdaFunction(recon, event=events.RuleTargetInput.from_object({"mode": "expiry_sweep"}), retry_attempts=0)])   # R551: re-read the store for every live subscription whose period is over (at most once an hour each); never ends a plan by the clock
 
         # ---- the API: owner routes (Cognito) and the public webhook, throttled
         auth = authorizers.HttpJwtAuthorizer("PayJwt", f"https://cognito-idp.{self.region}.amazonaws.com/{main['customer_pool_id']}", jwt_audience=list(main["client_ids"]))
@@ -202,7 +202,7 @@ class PayStack(Stack):
         alarm("HookErrorsAlarm", hook.metric_errors(period=Duration.minutes(5)), 3, "The Stripe webhook receiver failed 3 or more times in 5 minutes (Stripe is retrying; its secret may be unreadable).")
         alarm("SignatureRejectedAlarm", m("WebhookRejected", "Sum", Duration.minutes(5), web), 20, "20 or more webhook calls with a bad or stale signature in 5 minutes: someone is probing the endpoint, or the signing secret is wrong.")
         alarm("ReconcileMismatchAlarm", m("ReconcileMismatch", "Sum", Duration.days(1)), 1, "The daily reconcile found a subscription or entitlement that disagreed with Stripe (it repaired it). Events may be getting lost.")
-        alarm("ExpiryCheckUnreachableAlarm", m("ExpiryCheckUnreachable", "Sum", Duration.hours(1)), 1, "R550: a PAYING subscription is past its period and the store (Google, Apple or Stripe) could not be asked. Its plan and credits were KEPT; the sweep tries again in an hour. If it stays, check the store credentials and Play Console permissions.")
+        alarm("ExpiryCheckUnreachableAlarm", m("ExpiryCheckUnreachable", "Sum", Duration.hours(1)), 1, "R551: a PAYING subscription is past its period and the store (Google, Apple or Stripe) could not be asked. Its plan and credits were KEPT; the sweep tries again in an hour. If it stays, check the store credentials and Play Console permissions.")
         alarm("ReconcileErrorsAlarm", recon.metric_errors(period=Duration.days(1)), 1, "The daily reconcile function failed.")
         alarm("RefundsAlarm", m("RefundCount", "Sum", Duration.days(1), web), 5, "5 or more refunds in a day on the web.")
         alarm("DuplicateSubscriptionAlarm", m("DuplicateSubscription", "Sum", Duration.hours(1)), 1, "One account has two live subscriptions. One must be refunded or cancelled.")

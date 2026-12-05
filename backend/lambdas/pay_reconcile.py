@@ -93,7 +93,7 @@ def run(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any
             except Exception:   # noqa: BLE001 - one subscription's failure never stops the rest
                 logger.exception("PAY_RECONCILE_READ_FAILED channel=%s sub=%s", channel, str(sub["store_sub"])[:12])
                 errors += 1
-                if eng.overdue(sub, now):   # R550: a paying subscription is past its period and the store could not be asked: it KEEPS its plan and credits; this is the alarm
+                if eng.overdue(sub, now):   # R551: a paying subscription is past its period and the store could not be asked: it KEEPS its plan and credits; this is the alarm
                     pay_metrics.emit("ExpiryCheckUnreachable")
                 continue
             if upd is None:
@@ -127,11 +127,11 @@ def run(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any
     return {"checked": checked, "mismatches": mismatches, "errors": errors}
 
 
-SWEEP_AFTER_S = 300   # R550: a live row is looked at once its period has been over this long (a renewal message normally arrives in seconds)
+SWEEP_AFTER_S = 300   # R551: a live row is looked at once its period has been over this long (a renewal message normally arrives in seconds)
 
 
 def sweep(stripe_client: Any, google: Any = None, *, now: float = None, apple: Any = None) -> Dict[str, Any]:
-    """R550 (docs/NEVER_ZERO_CREDITS_R550.md): the safety net for a late or lost renewal. Every subscription that our rows call live but whose period is over (plus Play purchases that are paid but have no end date yet)
+    """R551 (docs/NEVER_ZERO_CREDITS_R551.md): the safety net for a late or lost renewal. Every subscription that our rows call live but whose period is over (plus Play purchases that are paid but have no end date yet)
     is re-read from the STORE, at most once per `expiry_recheck_minutes` each, and what the store says is applied: renewed -> the plan is extended (the credits are granted once per month by their own keys), ended
     (expired, revoked, refunded) -> it ends and the unused plan credits go. A store that cannot be asked changes NOTHING (the plan and credits stay) and raises ExpiryCheckUnreachable (alarm). Runs every 30 minutes;
     never loops: one read per candidate per run, behind the hourly limit."""
@@ -226,7 +226,7 @@ def _refund_duplicate(stripe_client: Any, pk: str, now: float, google: Any = Non
 
 
 def handler(event: Any = None, context: Any = None) -> Dict[str, Any]:
-    if isinstance(event, dict) and event.get("mode") == "expiry_sweep":   # R550: the half-hourly rule
+    if isinstance(event, dict) and event.get("mode") == "expiry_sweep":   # R551: the half-hourly rule
         res = sweep(client(), google_client, apple=apple_client)
         logger.info("PAY_EXPIRY_SWEEP %s", res)
         return res

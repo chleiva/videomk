@@ -417,7 +417,7 @@ def snapshot(client: Any, token: str, *, now: float, user_hint: Optional[str] = 
         orig_start=start, change_at=int(start if linked else now), env="test" if sub.get("testPurchase") is not None else "prod", last_order=str(order) if order else None,
         paid_at=None, replaces=sub_id(str(linked)) if linked else None,
         extra={"purchase_token": token, "product": product, "base_plan": base, "ack": str(sub.get("acknowledgementState") or ""), **({"linked_from": sub_id(str(linked))} if linked else {}),
-               **({"pending_reason": "no_expiry"} if state == "pending" and str(sub.get("subscriptionState") or "") in LIVE_PLAY_STATES else {})})   # R550: Play calls it paid but gave no end date yet (not a purchase awaiting payment)
+               **({"pending_reason": "no_expiry"} if state == "pending" and str(sub.get("subscriptionState") or "") in LIVE_PLAY_STATES else {})})   # R551: Play calls it paid but gave no end date yet (not a purchase awaiting payment)
     return upd, sub, None
 
 
