@@ -29,4 +29,6 @@
     <string name="nudge_extra_priority">優先キュー</string>
     <string name="nudge_extra_looks">プレミアムのスタイル</string>
     <string name="nudge_extra_no_watermark">強制の透かしなし</string>
+    <!-- R549 -->
+    <string name="oc_see_purchase">購入の状況を見る</string>
 </resources>

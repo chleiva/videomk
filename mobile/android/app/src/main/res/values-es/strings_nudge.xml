@@ -29,4 +29,6 @@
     <string name="nudge_extra_priority">cola prioritaria</string>
     <string name="nudge_extra_looks">estilos premium</string>
     <string name="nudge_extra_no_watermark">sin marca de agua obligatoria</string>
+    <!-- R549 -->
+    <string name="oc_see_purchase">Ver estado de la compra</string>
 </resources>

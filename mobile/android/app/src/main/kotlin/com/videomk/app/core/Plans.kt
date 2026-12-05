@@ -97,6 +97,21 @@ object CreateGate {
         val plan = wallet?.plans?.plan ?: caps.plan
         if (free.available || (plan != null && !plan.isFree)) return null
         if ((wallet?.balance ?: 0) > 0) return null   // paid or welcome credits still there: they can be spent
-        return Locked(free.message, free.resumesAt, free.reason)
+        // R549: the Free plan's own next free credit date when the server gives one (the free state's `resumes_at`, else the wallet's `next_free_credit_at`), never for "off"
+        val next = free.resumesAt ?: wallet?.nextFreeAt?.takeIf { free.reason != "off" && free.reason != "not_available" && free.reason != "app_only" }
+        return Locked(free.message, next, free.reason)
+    }
+}
+
+/**
+ * R549: the one rule for what an out-of-credits screen offers (docs/OUT_OF_CREDITS_NO_DEAD_END_R549.md). Never text without an action: a purchase that waits for confirmation shows the pending card,
+ * Google Play plans on show Upgrade, and otherwise See plans (the read-only view). Credits are never related to minutes of video here.
+ */
+object OutOfCredits {
+    enum class Action { Pending, Upgrade, SeePlans }
+    fun action(purchasePending: Boolean, mode: PlansMode): Action = when {
+        purchasePending -> Action.Pending
+        mode == PlansMode.Buy -> Action.Upgrade
+        else -> Action.SeePlans
     }
 }

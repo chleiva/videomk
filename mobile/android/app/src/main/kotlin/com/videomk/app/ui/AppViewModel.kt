@@ -71,6 +71,8 @@ data class AppState(
     val loadState: LoadState = LoadState.Idle,
     val pending: List<PendingVideo> = emptyList(),
     val wallet: WalletInfo? = null,
+    /** R549: the wallet (and the plan in it) was read from the server since the last time it was marked old (app resume, a sheet opening, a purchase result, a refusal for plan reasons). The plan name is shown only while this is true. */
+    val walletFresh: Boolean = false,
     /** Bumps when a video finishes. */
     val completions: Int = 0,
     val signInError: String? = null,
@@ -346,8 +348,11 @@ class AppViewModel(
 
     suspend fun refreshWallet() {
         val b = backend ?: return
-        try { b.wallet().let { w -> update { it.copy(wallet = w) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* keep the last balance */ }
+        try { b.wallet().let { w -> update { it.copy(wallet = w, walletFresh = true) } } } catch (e: CancellationException) { throw e } catch (e: Exception) { /* keep the last balance, but the plan in it stays "old": it is not drawn */ }
     }
+
+    /** R549: what the phone holds of the plan may be out of date (resume, a sheet opens, a purchase result, a plan refusal): the plan name hides until the next server answer. */
+    fun invalidateWallet() { update { if (it.walletFresh) it.copy(walletFresh = false) else it } }
 
     /** Seam for notifications (needs backend registration and the owner's decision, so nothing subscribes today): told once when a video that was being made finishes or fails. */
     @Volatile var makingEvents: com.videomk.app.core.MakingEvents? = null

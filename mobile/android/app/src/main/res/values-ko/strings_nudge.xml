@@ -29,4 +29,6 @@
     <string name="nudge_extra_priority">우선 대기열</string>
     <string name="nudge_extra_looks">프리미엄 스타일</string>
     <string name="nudge_extra_no_watermark">강제 워터마크 없음</string>
+    <!-- R549 -->
+    <string name="oc_see_purchase">구매 상태 보기</string>
 </resources>

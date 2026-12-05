@@ -120,6 +120,13 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     val plansCtl = if (purchasesInfo.googleOn) container.plansController(purchasesInfo.apiBase!!) { app.refreshWallet() } else null
     val plansState = androidx.compose.runtime.remember(plansCtl) { plansCtl?.state ?: kotlinx.coroutines.flow.MutableStateFlow(com.videomk.app.core.PlansUiState()) }.collectAsState().value
     val pendingPurchase = plansState.pending
+    // R549: the plan is read from the server (wallet and capabilities) on app resume, whenever the Credits or Plans sheet opens, after a purchase result and after a refusal for plan reasons: never a name from an old copy
+    val planScope = androidx.compose.runtime.rememberCoroutineScope()
+    val refreshPlan: () -> Unit = { app.invalidateWallet(); planScope.launch { app.refreshWallet(); container.intake?.let { api -> runCatching { api.capabilities() }.getOrNull()?.let { composer.applyCapabilities(it); app.setPurchases(it.plans.purchases) } } } }
+    androidx.compose.runtime.SideEffect { composer.onPlanRefused = { refreshPlan() } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { refreshPlan() }
+    androidx.compose.runtime.LaunchedEffect(plansOpen) { if (plansOpen) refreshPlan() }
+    androidx.compose.runtime.LaunchedEffect(plansState.flow) { if (plansState.flow is com.videomk.app.core.PurchaseFlow.Done || plansState.flow is com.videomk.app.core.PurchaseFlow.Failed || plansState.flow is com.videomk.app.core.PurchaseFlow.NothingFound) refreshPlan() }
     // the plan arrived while no plans sheet is open: say so on the one bar
     androidx.compose.runtime.LaunchedEffect(plansState.flow) { (plansState.flow as? com.videomk.app.core.PurchaseFlow.Done)?.let { d -> if (!plansOpen) container.undo.say(com.videomk.app.core.PayPlan.of(d.planId)?.let { com.videomk.app.core.Txt.s(R.string.pay_done, com.videomk.app.core.Txt.s(if (it == com.videomk.app.core.PayPlan.Pro) R.string.pay_plan_pro else R.string.pay_plan_max)) } ?: com.videomk.app.core.Txt.s(R.string.pay_done_plain)); plansCtl?.dismissMessage() } }
     var mediaSelecting by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
@@ -146,7 +153,7 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
             )
         }
         composable("create") {
-            CreateScreen(app, composer, onClose = { nav.popBackStack() }, onOpenWallet = { creditsOpen = true }, onSent = { nav.popBackStack("library", inclusive = false) })   // straight to Videos, where the Making card is (navigateTab would save Create and restore it at once)
+            CreateScreen(app, composer, onClose = { nav.popBackStack() }, onOpenWallet = { creditsOpen = true }, onSent = { nav.popBackStack("library", inclusive = false) }, purchasePending = pendingPurchase != null, onOpenPlans = { plansOpen = true })   // straight to Videos, where the Making card is (navigateTab would save Create and restore it at once)
         }
         composable("media") { entry ->
             val vm: MediaViewModel = viewModel(entry, key = "media-home", factory = mediaFactory)
@@ -235,13 +242,14 @@ private fun SignedInNav(app: AppViewModel, composer: ComposerViewModel, containe
     val nudgeReason by UpgradeNudges.current.collectAsState()
     androidx.compose.runtime.SideEffect { UpgradeNudges.mode = UpgradeNudge.mode(purchasesInfo) }
     val nudgePlan = (app.state.collectAsState().value.wallet?.plans?.plan ?: composer.caps.plans.plan)
+    val planIdForSheet = if (app.state.collectAsState().value.walletFresh) nudgePlan?.id else ""   // R549: while the plan is being read again no "Your plan" mark is drawn
     nudgeReason?.let { r -> UpgradeNudgeDialog(r, nudgePlan?.id, UpgradeNudge.mode(purchasesInfo), onUpgrade = { UpgradeNudges.dismiss(); plansOpen = true }, onNotNow = { UpgradeNudges.dismiss() }) }
     // R280: Google Play plans (buy) when `purchases.google` is on; R543: the read-only plans otherwise
     if (plansOpen) {
         val buy = app.state.value.purchases.takeIf { it.googleOn }?.let { p -> container.plansController(p.apiBase!!) { app.refreshWallet() } }
         val catalog = (composer.caps.plans.plan?.catalog ?: emptyList()).ifEmpty { nudgePlan?.catalog ?: emptyList() }
-        if (buy != null) PlansSheet(buy, nudgePlan?.id, onDismiss = { plansOpen = false }, catalog = catalog)
-        else PlansInfoSheet(catalog, nudgePlan?.id, onDismiss = { plansOpen = false })
+        if (buy != null) PlansSheet(buy, planIdForSheet, onDismiss = { plansOpen = false }, catalog = catalog)
+        else PlansInfoSheet(catalog, planIdForSheet, onDismiss = { plansOpen = false })
     }
     feedbackFrom?.let { FeedbackSheet(container.feedbackApi, container.feedbackDraft, it, onClose = { feedbackFrom = null }) }
     fixWordVideo?.let { FixWordSheet(container.fixWordApi, it, onClose = { fixWordVideo = null }, onStarted = { app.noteEdited() }) }   // R406: the video is re-made by the usual edit path: the list and the page follow

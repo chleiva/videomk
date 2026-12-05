@@ -60,7 +60,7 @@ import java.util.Date
 @Composable
 fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, onOpenPlans: (() -> Unit)? = null, pending: com.videomk.app.core.PendingMarker? = null, onOpenPending: () -> Unit = {}) {
     val state by app.state.collectAsState()
-    LaunchedEffect(Unit) { app.refreshWallet() }
+    LaunchedEffect(Unit) { app.invalidateWallet(); app.refreshWallet() }   // R549: the plan is read from the server every time the sheet opens; the old one is never drawn meanwhile
     androidx.compose.material3.ModalBottomSheet(onDismissRequest = onDismiss, sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Vmk.colors.surface, shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = Vmk.radii.sheet, topEnd = Vmk.radii.sheet)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Vmk.space.sheet).navigationBarsPadding().padding(bottom = Vmk.space.xxl).semantics { if (com.videomk.app.BuildConfig.DEBUG) testTagsAsResourceId = true }.testTag("creditsSheet"), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
             SheetHeader(stringResource(R.string.wallet_title), onDismiss, closeTag = "creditsClose")
@@ -81,17 +81,19 @@ fun CreditsSheet(app: AppViewModel, onDismiss: () -> Unit, onOpenPlans: (() -> U
                 Text(pluralStringResource(R.plurals.wallet_next_free_credit, w.nextFreeCredits, com.videomk.app.core.PlanText.freeCredit(at)), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, modifier = Modifier.testTag("nextFreeCredit"))
             }
             // free videos paused or not available: the server's own sentence
-            w.plans.free?.takeIf { !m.unlimited && !it.available && it.message != null && w.balance == 0 }?.let { f ->
+            w.plans.free?.takeIf { state.walletFresh && !m.unlimited && !it.available && it.message != null && w.balance == 0 }?.let { f ->
                 Text(f.message!! + (f.resumesAt?.let { " " + stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)) } ?: ""), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("freeMessage"))
             }
             VmkGroup(onSheet = true) {
-                if (m.planLabel != null && m.planValue != null) VmkRow(m.planLabel, Modifier.testTag("planRow"), subtitle = m.planLimits, value = m.planValue)
+                if (state.walletFresh && m.planLabel != null && m.planValue != null) VmkRow(m.planLabel, Modifier.testTag("planRow"), subtitle = m.planLimits, value = m.planValue)
                 // what the balance is made of and when each part ends; never "no credits" above a balance (and none for an unlimited account)
                 if (m.showBuckets) for (b in w.buckets.filter { it.remaining > 0 }) VmkRow(bucketTitle(b.kind), Modifier.testTag("bucketRow"), subtitle = expiry(b), value = "${b.remaining}")
             }
             // R280: the plans entry exists only when the server says Play billing is on (bundled default: off, the sheet is exactly as it was)
-            if (onOpenPlans != null && com.videomk.app.core.PlansEntry.visible(state.purchases) && !m.unlimited) VmkGroup(onSheet = true) {
-                VmkRow(stringResource(R.string.pay_entry_title), Modifier.testTag("plansRow"), subtitle = stringResource(R.string.pay_entry_sub), trailing = Sym.ChevronRight, onClick = onOpenPlans)
+            // R549: never a dead end: where purchases are off the same row opens the read-only plans ("See plans")
+            if (onOpenPlans != null && !m.unlimited) VmkGroup(onSheet = true) {
+                if (com.videomk.app.core.PlansEntry.visible(state.purchases)) VmkRow(stringResource(R.string.pay_entry_title), Modifier.testTag("plansRow"), subtitle = stringResource(R.string.pay_entry_sub), trailing = Sym.ChevronRight, onClick = onOpenPlans)
+                else VmkRow(stringResource(R.string.nudge_see_plans), Modifier.testTag("plansRow"), trailing = Sym.ChevronRight, onClick = onOpenPlans)
             }
             Text(m.explainer, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("creditsExplainer"))
         }

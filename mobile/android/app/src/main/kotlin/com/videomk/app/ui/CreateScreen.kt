@@ -139,7 +139,7 @@ import kotlinx.coroutines.launch
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> Unit, onOpenWallet: () -> Unit, onSent: () -> Unit = onClose) {
+fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> Unit, onOpenWallet: () -> Unit, onSent: () -> Unit = onClose, purchasePending: Boolean = false, onOpenPlans: () -> Unit = onOpenWallet) {
     val context = LocalContext.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
@@ -626,7 +626,7 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
                 GlassIconButton(Sym.Close, stringResource(if (CreateSubmit.closeCancelsCheck(phase)) R.string.common_cancel else R.string.common_close), ::close, Modifier.testTag("createCancel"), enabled = !CreateSubmit.closeIsBlocked(phase))
             }
             if (composer.draftOffer) DraftBanner(onContinue = composer::continueDraft, onStartNew = composer::startNewDraft)
-            if (gate != null) { LockedCreate(gate, caps, container, Modifier.weight(1f)); return@Column }
+            if (gate != null) { LockedCreate(gate, caps, container, com.videomk.app.core.OutOfCredits.action(purchasePending, com.videomk.app.core.UpgradeNudge.mode(state.purchases)), onOpenPlans, Modifier.weight(1f)); return@Column }
 
             Column(Modifier.weight(1f).onGloballyPositioned { viewportBottom = it.boundsInRoot().bottom }.verticalScroll(scroll).padding(horizontal = Vmk.space.screen), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
                 Column(Modifier.fillMaxWidth().then(if (locked) Modifier.alpha(dim).lockTouches() else Modifier), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
@@ -803,15 +803,21 @@ fun CreateScreen(app: AppViewModel, composer: ComposerViewModel, onClose: () -> 
  * the server's own sentence, when it comes back, the plans by name (nothing can be bought yet, so no button), and the showcase of videos made with the product.
  */
 @Composable
-private fun LockedCreate(gate: com.videomk.app.core.CreateGate.Locked, caps: com.videomk.app.core.Capabilities, container: com.videomk.app.AppContainer?, modifier: Modifier = Modifier) {
+private fun LockedCreate(gate: com.videomk.app.core.CreateGate.Locked, caps: com.videomk.app.core.Capabilities, container: com.videomk.app.AppContainer?, action: com.videomk.app.core.OutOfCredits.Action, onOpenPlans: () -> Unit, modifier: Modifier = Modifier) {
     var videos by remember { mutableStateOf<List<com.videomk.app.core.GalleryVideo>?>(null) }
     LaunchedEffect(Unit) { videos = runCatching { container?.backend?.gallery() }.getOrNull().orEmpty() }
     val play = rememberLauncherForActivityResult(FullScreenContract()) { }
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Vmk.space.screen).padding(bottom = Vmk.space.xxl).testTag("createLocked"), verticalArrangement = Arrangement.spacedBy(Vmk.space.l)) {
         Column(verticalArrangement = Arrangement.spacedBy(Vmk.space.s)) {
             Text(gate.message ?: stringResource(R.string.create_locked_default), style = VmkType.prompt, color = Vmk.colors.text, modifier = Modifier.semantics { heading() }.testTag("lockedMessage"))
-            gate.resumesAt?.let { Text(stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary) }
+            gate.resumesAt?.let { Text(stringResource(R.string.stop_resumes, com.videomk.app.core.PlanText.moment(it)), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("lockedResumes")) }
+            // R549: never text alone. A purchase that waits for confirmation says so; otherwise Upgrade (Google Play plans on) or See plans (read-only view).
+            if (action == com.videomk.app.core.OutOfCredits.Action.Pending) Text(stringResource(R.string.pend_title_plain), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.textSecondary, modifier = Modifier.testTag("lockedPending"))
         }
+        PrimaryButton(
+            stringResource(when (action) { com.videomk.app.core.OutOfCredits.Action.Pending -> R.string.oc_see_purchase; com.videomk.app.core.OutOfCredits.Action.Upgrade -> R.string.nudge_upgrade; com.videomk.app.core.OutOfCredits.Action.SeePlans -> R.string.nudge_see_plans }),
+            onOpenPlans, Modifier.testTag("lockedUpgrade"),
+        )
         val list = videos
         if (list == null) Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(Vmk.radii.videoCard)).background(Vmk.colors.surfaceRaised))
         else for (v in list) {

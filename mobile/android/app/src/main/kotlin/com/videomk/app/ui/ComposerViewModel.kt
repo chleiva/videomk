@@ -1376,7 +1376,9 @@ class ComposerViewModel(app: Application) : AndroidViewModel(app) {
     fun clearInlineError() { inlineError = null }
 
     /** generate itself answered blocked or paused (rare: the check already ran): the same kind sheets. */
-    fun showStop(e: ApiError): Boolean { val s = CreateErrors.fromGenerate(e) ?: return false; stop = CreateErrors.withFix(s, caps, e); sheetKind = CreateSheetKind.Stop; return true }
+    /** R549: set by the host; called when a request is refused for plan reasons (402/403) so the plan and the balance are read again from the server. */
+    var onPlanRefused: (() -> Unit)? = null
+    fun showStop(e: ApiError): Boolean { val s = CreateErrors.fromGenerate(e) ?: return false; if (s is CreateStop.Plan) onPlanRefused?.invoke(); stop = CreateErrors.withFix(s, caps, e); sheetKind = CreateSheetKind.Stop; return true }
 
     /** The one-tap fix of a "too long for your plan" refusal: that length, and the sheet closes on the form (the person taps Create when ready). */
     fun useShorter(minutes: Double) { setLength(minutes); dismissSheet() }

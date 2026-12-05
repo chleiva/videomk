@@ -29,4 +29,6 @@
     <string name="nudge_extra_priority">priority queue</string>
     <string name="nudge_extra_looks">premium looks</string>
     <string name="nudge_extra_no_watermark">no forced watermark</string>
+    <!-- R549 -->
+    <string name="oc_see_purchase">See purchase status</string>
 </resources>
