@@ -4,7 +4,7 @@ export const CONTACT_EMAIL = "hello@videomk.com";
 export const EFFECTIVE = "1 December 2026";
 export const SITE = "videomk.com";
 // Optional: when set, shown next to the company name in the Privacy Policy and Terms. Leave "" until you have them.
-export const COMPANY_ADDRESS = "c/o SG Accounting, 1 Cedar Office Park, Cobham Road, Wimborne, BH21 7SB, United Kingdom";
+export const COMPANY_ADDRESS = "1 Cedar Office Park, Cobham Road, Wimborne, BH21 7SB, United Kingdom";
 export const COMPANY_NUMBER = "16838077";
 export const ICO_REFERENCE = "ZC137157";   // ICO data protection register entry for the company
 // Law and courts named in the Terms (consumers keep the rights of the country where they live).
