@@ -39,3 +39,12 @@ their own process.
 
 Prod has the same class: `videomk-prod-v2_render_chunk_hd` 4 GB, 600 s, workflow limit 3600 s, recovery on, same chunk plan and retries. Needs this deploy (no knob to flip: the split is the
 default, `CHUNK_MAX_FRAMES_HD`). Not deployed by this work.
+
+## Live result (QA, 5 Dec 2026)
+
+* QA deployed from commit 0cd5f69f (`cdk diff` first: only the Lambda code of 39 functions and the two workflow definitions changed). The QA flags live outside the repository
+  (/tmp/deploy_stack.sh was lost); they were rebuilt from `env_parity.json` "qa_deploy_context" plus `shareBucket`, `shareDistributionId` and `vidupApiUrl` read from the live
+  stack, and a diff with no unrelated change proved them. Script: scratchpad `w/qa2.sh` (not in the repository).
+* "Continue from where it stopped" (the launcher's resume route, owner's user id): execution `5b161b6a-...-x1` SUCCEEDED in 9 min 44 s, status COMPLETE, 12:03, 1920x1080.
+  Scene 11 was planned as two pieces of 524 frames (233 s and 236 s on the render function; before: one chunk of 1,048 frames over 600 s). No failed task in the run.
+  Frames reviewed, including across the seam of the two pieces (no jump). Cost of the continue about USD 0.26.
