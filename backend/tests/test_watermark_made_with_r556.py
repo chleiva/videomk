@@ -56,9 +56,9 @@ def test_knob_on_writes_the_line_in_the_video_language():
 
 def test_other_modes_and_styles_untouched_with_the_knob_on():
     ai_knobs.set({"watermark_made_with_on": True})
-    for spec in ({"mode": "none"}, {"mode": "custom", "asset": "a/b.png", "hash": "h"}, {**LOCKUP, "style": "mark"}, None):
+    for spec in ({"mode": "none"}, {"mode": "custom", "asset": "a/b.png", "hash": "h"}, None):
         assert tlm.with_made_with(spec, "en") == spec
-    assert ws.parse({**LOCKUP, "style": "mark", "made_with": "Made with"}, strict=False).get("made_with") is None
+    assert ws.parse({**LOCKUP, "style": "mark", "made_with": "Made with"}, strict=False).get("made_with") is None   # the artwork only takes a line on the lockup
     assert ws.parse({"mode": "custom", "made_with": "x"}, strict=False).get("made_with") is None
 
 
@@ -148,3 +148,32 @@ def test_stage_default_is_wired_in_the_stack_the_admin_script_and_the_parity_tab
     assert 'PLANS_WATERMARK_MADE_WITH_ON_DEFAULT"] = "0" if a.stage == "prod" else "1"' in open(os.path.join(root, "scripts", "plans_admin.py"), encoding="utf-8").read()
     assert "knob:watermark_made_with_on" in open(os.path.join(root, "env_parity.json"), encoding="utf-8").read()
     assert "knob:watermark_made_with_on" in open(os.path.join(root, "..", "docs", "ENV_PARITY.md"), encoding="utf-8").read()
+
+
+def short_side(fr):
+    return float(min(fr.W, fr.H))
+
+
+@pytest.mark.parametrize("res,short", [("720p", 720), ("1080p", 1080), ("2160p", 2160)])
+def test_icon_only_mark_becomes_the_lockup_with_the_line_in_the_same_corner(res, short):
+    mark = {**LOCKUP, "style": "mark", "end_card": False, "opacity": 0.9}
+    assert tlm.with_made_with(dict(mark), "en") == mark   # knob off: the icon alone, as before
+    ai_knobs.set({"watermark_made_with_on": True})
+    out = tlm.with_made_with(dict(mark), "es")
+    assert out["style"] == "lockup" and out["made_with"] == "Hecho con" and out["position"] == "auto" and out["opacity"] == 0.9
+    for aspect in ("9:16", "4:5", "1:1", "16:9"):
+        fr = Frame.parse(aspect, res)
+        a = ws.layout(ws.parse(mark, strict=False), fr, None, True)
+        b = ws.layout(ws.parse(out, strict=False), fr, None, True)
+        assert a["position"] == b["position"], aspect   # same corner (the lockup is wider, so the margin side is the same)
+        ra, rb = a["rect"], b["rect"]
+        if a["position"] in ("tl", "bl"):
+            assert abs(ra[0] - rb[0]) <= 0.016 * short_side(fr)
+        else:
+            assert abs(ra[2] - rb[2]) <= 0.016 * short_side(fr)   # (a wider mark may take the 2 % margin instead of 3.5 % beside the captions)
+        art = wm.build(out, fr, (fr.width, fr.height), True, None)
+        assert art is not None and (art.rect_px[2] - art.rect_px[0]) > 4 * (art.rect_px[3] - art.rect_px[1])   # the lockup (4.27 x), not the square icon
+    # 9:16 stays inside the area free of platform UI: below the header, left of the buttons column, above the caption band
+    fr = Frame.parse("9:16", "1080p")
+    x0, y0, x1, y1 = ws.layout(ws.parse(out, strict=False), fr, None, True)["rect"]
+    assert y0 >= 162 and x1 <= 950 and y1 <= 1600

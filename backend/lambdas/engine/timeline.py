@@ -125,13 +125,14 @@ def plan_brand(plan: Dict[str, Any], scenes: List[Dict[str, Any]]) -> Any:
 
 
 def with_made_with(wm: Any, language: Any) -> Any:
-    """R556 (docs/WATERMARK_MADE_WITH_R556.md): with the knob `watermark_made_with_on` the VideoMK lockup carries a small 'Made with' line over its word, in the video's language. Knob off, any
-    other mode or style (none, custom, the mark alone), or a spec that already has the line: `wm` as it is, so the output is exactly today's."""
-    if not isinstance(wm, dict) or wm.get("mode") != "videomk" or wm.get("style") != "lockup" or wm.get("made_with") or not ai_knobs.on("watermark_made_with_on"):
+    """R556 (docs/WATERMARK_MADE_WITH_R556.md): with the knob `watermark_made_with_on` the VideoMK watermark says 'Made with' over 'VideoMK', in the video's language. The lockup gets the small line
+    over its word; the icon-only mark (style 'mark', which nobody could tell what it was: owner 5 Dec, a 9:16 LinkedIn video) becomes the same lockup, in the corner and margins it had. Knob off, any other mode
+    (none, custom), or a spec that already has the line: `wm` as it is, so the output is exactly today's."""
+    if not isinstance(wm, dict) or wm.get("mode") != "videomk" or wm.get("made_with") or not ai_knobs.on("watermark_made_with_on"):
         return wm
     from . import language as lang_mod
 
-    return {**wm, "made_with": lang_mod.made_with_line(language)}
+    return {**wm, "style": "lockup", "made_with": lang_mod.made_with_line(language)}
 
 
 def plan_watermark(plan: Dict[str, Any], scenes: List[Dict[str, Any]], total: float, split_geo: Any = None) -> Any:

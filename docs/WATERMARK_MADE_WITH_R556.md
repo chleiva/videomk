@@ -19,3 +19,10 @@
 
 ## Tests
 `backend/tests/test_watermark_made_with_r556.py`: shared function, knob off identical, languages, sizes, aspects, modes, spec parsing, knob wiring.
+
+## Addition (owner 5 Dec 2026): the icon-only mark
+A 9:16 LinkedIn video showed only the play-and-sparkles icon top left, nobody could tell what it was. That is watermark mode `videomk` with style `mark` (the API default style; a premium account that chose "mark only", or a stored `{"mode": "videomk"}`); the Free forced mark was already the lockup. With the knob on, `timeline.with_made_with` turns that style into the lockup **with** "Made with" over the word (same artwork and the same shared function; icon left, two lines right): same corner and the same margin side (`position: auto` unchanged; the lockup is wider than the icon, so in 16:9 beside the captions it may take the 2 % margin as the lockup always did). Opacity, size and presence (always / moments) are the person's own. Knob off: the icon alone, as before. `custom` and `none` untouched.
+* Where else the icon alone could come from: there is no web or app player overlay and no share-preview / OG lockup (`frontend/src` only stores the options; the apps only choose them), so the render path is the only place; nothing else to change.
+* Sizes: lockup width is 26 % of the short side, so 720x1280 is 187 px wide and 1080x1920 281 px; the line is about 12 px (720p) / 18 px (1080p) tall. There is no 540x960 render in the stack (frames are 720p, 1080p, 2160p); at 540 wide it would be 140 px wide, the line about 9 px, the same proportion.
+* Top platform UI: 9:16 y 200..266 of 1920 (10.4 %), under the 162 px header the layout protects, left of the button column. LinkedIn's and Reels' top bars are about that tall; not measured against the real apps, the margin is the one chosen on 28 Nov. 1:1 and 4:5: no overlay zone.
+* Samples: `.../wm_made_with/icon_only_720p/` and `icon_only_1080p/` (9:16, 4:5, 1:1; bright, dark, busy; before / after / es / ko).
