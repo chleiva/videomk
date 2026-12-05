@@ -8,8 +8,8 @@ import { PLAN, WITHDRAW_DAYS } from "./facts";
 export function koSubscriptionCopy(pro: string, max: string, cap: string): SubscriptionCopy {
 	return {
 		includes: {
-			pro: `Pro. 매월 ${pro}크레딧, 매주 나누어 지급돼요. 최대 ${PLAN.proMinutes}분 길이의 동영상. 워터마크 없음. 내 미디어 저장 공간 ${PLAN.proStorageGb} GB.`,
-			max: `Max. 매월 ${max}크레딧, 매주 나누어 지급돼요. 최대 ${PLAN.maxMinutes}분 길이의 동영상, 4K 지원. 워터마크 없음 또는 내 로고 사용. 내 미디어 저장 공간 ${PLAN.maxStorageGb} GB.`,
+			pro: `Pro. 매월 ${pro}크레딧이 지급돼요. 최대 ${PLAN.proMinutes}분 길이의 동영상. 워터마크 없음. 내 미디어 저장 공간 ${PLAN.proStorageGb} GB.`,
+			max: `Max. 매월 ${max}크레딧이 지급돼요. 최대 ${PLAN.maxMinutes}분 길이의 동영상, 4K 지원. 워터마크 없음 또는 내 로고 사용. 내 미디어 저장 공간 ${PLAN.maxStorageGb} GB.`,
 		},
 		allowance: {
 			pro: "요금제 크레딧은 매월 포함된 제공량이에요. 사용하지 않은 크레딧은 그달이 끝나면 소멸해요.",
@@ -44,8 +44,8 @@ export function koSubscriptionCopy(pro: string, max: string, cap: string): Subsc
 export function jaSubscriptionCopy(pro: string, max: string, cap: string): SubscriptionCopy {
 	return {
 		includes: {
-			pro: `Pro。毎月${pro}クレジット、毎週分けて付与されます。最長${PLAN.proMinutes}分の動画。ウォーターマークなし。マイメディアの保存容量${PLAN.proStorageGb} GB。`,
-			max: `Max。毎月${max}クレジット、毎週分けて付与されます。最長${PLAN.maxMinutes}分の動画、4K対応。ウォーターマークなし、または独自のロゴ。マイメディアの保存容量${PLAN.maxStorageGb} GB。`,
+			pro: `Pro。毎月${pro}クレジットが付与されます。最長${PLAN.proMinutes}分の動画。ウォーターマークなし。マイメディアの保存容量${PLAN.proStorageGb} GB。`,
+			max: `Max。毎月${max}クレジットが付与されます。最長${PLAN.maxMinutes}分の動画、4K対応。ウォーターマークなし、または独自のロゴ。マイメディアの保存容量${PLAN.maxStorageGb} GB。`,
 		},
 		allowance: {
 			pro: "プランのクレジットは、毎月含まれる付与分です。使わなかったクレジットは、その月の終わりに失効します。",

@@ -45,7 +45,7 @@ export function esTerms(): LegalContent {
 		{ title: "Planes y suscripciones", paras: [
 			"VideoMK tiene un plan Gratis y dos planes de pago, Pro y Max. Los planes de pago todavía no están a la venta: esta sección y la sección 8 describen cómo funcionan desde el día en que lo estén. Un plan te da una asignación mensual de créditos y algunas funciones. El precio de un plan de pago se muestra en la tienda o al pagar, antes de que pagues, y puede variar según el país."],
 			bullets: [
-			"Los créditos de un plan son una asignación incluida, no créditos que hayas comprado. Se liberan en cuatro partes semanales cada mes.",
+			"Los créditos de un plan son una asignación incluida, no créditos que hayas comprado.",
 			`En Pro, los créditos del plan que no uses terminan cuando termina el mes. En Max, los créditos del plan que no uses pasan al mes siguiente, y tus créditos del plan nunca superan ${PLAN.maxCap}; lo que exceda termina.`,
 			"Los créditos del plan no se pueden transferir y no tienen valor en efectivo. Si tu plan termina o se reembolsa, los créditos del plan sin usar se retiran. Los créditos que compraste se quedan.",
 			"Otros límites de un plan, como el almacenamiento, las fotos por video y la prioridad en la cola, se muestran en la app y pueden cambiar de cara al futuro."],

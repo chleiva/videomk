@@ -34522,25 +34522,25 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Includes a monthly allowance of credits, released week by week."
+            "value" : "Includes a monthly allowance of credits."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Incluye una asignación mensual de créditos, que se entrega semana a semana."
+            "value" : "Incluye una asignación mensual de créditos."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "毎月のクレジット付与分が含まれ、1週間ごとに分けて付与されます。"
+            "value" : "毎月のクレジット付与分が含まれます。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "매월 크레딧 제공량이 포함되며, 주 단위로 나누어 지급돼요."
+            "value" : "매월 크레딧 제공량이 포함돼요."
           }
         }
       }

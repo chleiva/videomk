@@ -48,7 +48,7 @@ function en(): LegalContent {
 		{ title: "Plans and subscriptions", paras: [
 			"VideoMK has a Free plan and two paid plans, Pro and Max. The paid plans are not on sale yet: this section and section 8 describe how they work from the day they are. A plan gives you a monthly allowance of credits and some features. The price of a paid plan is shown in the store or at checkout before you pay, and can differ by country."],
 			bullets: [
-			"The credits in a plan are an included allowance, not credits you bought. They are released in four weekly parts each month.",
+			"The credits in a plan are an included allowance, not credits you bought.",
 			`On Pro, unused plan credits end when the month ends. On Max, unused plan credits carry over for one month, and your plan credits never go above ${PLAN.maxCap}; anything above that ends.`,
 			"Plan credits cannot be transferred and have no cash value. If your plan ends or is refunded, unused plan credits are removed. Credits you bought stay.",
 			"Other limits of a plan, such as storage, photos per video and queue priority, are shown in the app and may change for the future."],
