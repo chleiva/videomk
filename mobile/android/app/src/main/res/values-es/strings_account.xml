@@ -91,6 +91,7 @@
     <string name="deletion_item_credits">Tus créditos, incluidos los que te queden</string>
     <string name="deletion_item_signin">Tu inicio de sesión</string>
     <string name="deletion_irreversible">No se puede deshacer.</string>
+    <string name="deletion_play_note">Si pagas un plan con Google Play, cancélalo primero en Play Store. Eliminar tu cuenta no cancela una suscripción de Google Play.</string>
     <string name="deletion_next_title">Qué pasa después</string>
     <string name="deletion_next">Tus datos se eliminan en unos minutos y tu inicio de sesión en una o dos horas. Si quieres registrarte de nuevo con el mismo correo, espera hasta entonces.</string>
     <string name="deletion_reauth_note">Para confirmar que eres tú, puede que primero te pidamos iniciar sesión de nuevo.</string>

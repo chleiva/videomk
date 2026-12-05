@@ -146,6 +146,11 @@ def link_customer(user: str, customer: str) -> None:
         table().put_item(Item={"pk": pk, "sk": "META", **val})
 
 
+def account_deleted(user: str) -> bool:
+    """R554: the deletion worker leaves `DEL#<account>` (14 days) before it cancels the web subscription: late provider events of that account must not recreate rows."""
+    return bool(user and _get(f"DEL#{user}"))
+
+
 def customer_of(user: str) -> Optional[str]:
     return (_get(f"LINK#USER#{user}") or {}).get("customer")
 

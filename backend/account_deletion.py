@@ -45,7 +45,7 @@ class AccountDeletion(Construct):
         cognito_auth: Dict, cors_headers: List[str], common_env: Dict[str, str], videos_table: Any, usage_table: Any, wallet_table: Any, flags_table: Any, safety_table: Any, feedback_table: Optional[Any] = None,
         assets_bucket_name: str, generate_machines: List[Any], edit_machine: Optional[Any], media: Optional[Any], tombstone: bool, tombstone_days: int, domain: Optional[str],
         web_return_url: str, apple: bool, apple_layer: Optional[_lambda.ILayerVersion] = None,
-        share_bucket: Optional[str] = None, share_distribution_id: Optional[str] = None, vidup_bucket: Optional[str] = None, lvd_bucket: Optional[str] = None, lv_bucket: Optional[str] = None, lv_jobs_table: Optional[str] = None, pay_table: Optional[str] = None,
+        share_bucket: Optional[str] = None, share_distribution_id: Optional[str] = None, vidup_bucket: Optional[str] = None, lvd_bucket: Optional[str] = None, lv_bucket: Optional[str] = None, lv_jobs_table: Optional[str] = None, pay_table: Optional[str] = None, pay_stripe_secret: Optional[str] = None,
     ) -> None:
         super().__init__(scope, construct_id)
         stack = Stack.of(self)
@@ -157,8 +157,12 @@ class AccountDeletion(Construct):
             # accounting records under the partition `TAX#<hashed account reference>` (PutItem, restricted to those keys). Nothing else in the table can be written.
             pay_arn = f"arn:aws:dynamodb:{region}:{account}:table/{pay_table}"
             worker.add_environment("PAY_TABLE", pay_table)
+            worker.add_environment("PLANS_CANCEL_ON_DELETE_DEFAULT", "1")   # R554: ON on QA and prod (it only stops charges); "0" switches the cancel step off
             worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:Scan", "dynamodb:GetItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"], resources=[pay_arn]))
-            worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[pay_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TAX#*"]}}))
+            worker.add_to_role_policy(iam.PolicyStatement(actions=["dynamodb:PutItem"], resources=[pay_arn], conditions={"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TAX#*", "DEL#*"]}}))   # TAX#: the kept accounting records; DEL#: the R554 marker that tells the pay stack to ignore late events of this account
+            if pay_stripe_secret:   # R554 (docs/CANCEL_ON_DELETE_R554.md): the `subscriptions` step cancels the person's Stripe subscriptions: reads the pay stack's Stripe secret by NAME (`-c payStripeSecret=videomk/<stage>/pay/stripe`). Without it the step fails safe (retry + alarm) for a person who has Stripe data
+                worker.add_environment("STRIPE_SECRET_NAME", pay_stripe_secret)
+                worker.add_to_role_policy(iam.PolicyStatement(actions=["secretsmanager:GetSecretValue"], resources=[f"arn:aws:secretsmanager:{region}:{account}:secret:{pay_stripe_secret}-*"]))
         if lvd_bucket:   # video digest (R247, lv_digest_stack.py): the account's `dg/<user>/` (digest, posters, work files): ONE prefix. Names only, like the vidup one above
             worker.add_environment("LVD_BUCKET", lvd_bucket)
             worker.add_to_role_policy(iam.PolicyStatement(actions=["s3:ListBucket"], resources=[f"arn:aws:s3:::{lvd_bucket}"], conditions={"StringLike": {"s3:prefix": ["dg/*"]}}))

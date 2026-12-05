@@ -343,7 +343,7 @@ def test_the_pay_table_is_not_touched_without_the_switch_and_with_it_the_rights_
     reads_deletes = next(s for s in on_pay if "dynamodb:Scan" in s["actions"])
     assert set(reads_deletes["actions"]) == {"dynamodb:Scan", "dynamodb:GetItem", "dynamodb:DeleteItem", "dynamodb:BatchWriteItem"} and not reads_deletes["conditions"]
     put = next(s for s in on_pay if "dynamodb:PutItem" in s["actions"])
-    assert put["actions"] == ["dynamodb:PutItem"] and put["conditions"] == {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TAX#*"]}}   # the worker can write ONLY the kept accounting records
+    assert put["actions"] == ["dynamodb:PutItem"] and put["conditions"] == {"ForAllValues:StringLike": {"dynamodb:LeadingKeys": ["TAX#*", "DEL#*"]}}   # the worker can write ONLY the kept accounting records and the R554 deleted-account marker
 
 
 def test_the_pay_stack_table_is_declared_as_covered_and_expires_the_kept_records_by_ttl():

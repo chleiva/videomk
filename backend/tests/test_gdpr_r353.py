@@ -114,6 +114,8 @@ def seed_pay(w, user, customer, env_="prod", paid=NOW - 86400 * 40):
 def pay(world, monkeypatch):
     table(world.ddb, "Pay", "pk", "sk")
     monkeypatch.setenv("PAY_TABLE", "Pay")
+    from tests.pay_fakes import FakeStripe
+    deletion.set_client("stripe", FakeStripe())   # R554: the subscriptions step asks Stripe about the person's customer
     return world
 
 
@@ -145,7 +147,7 @@ def test_payments_rows_go_and_only_minimal_pseudonymised_tax_records_stay(pay):
     for secret in (A, "cus_AAA", "consent", "boxes", "credits", "gsi_user", "user_id", "customer", "locale"):
         assert secret not in blob, secret
     gone = [k for k in rows if k[0] != ref and (A in k[0] or A.lower() in k[0] or A[:4] in k[0] or "cus_AAA" in k[0])]
-    assert gone == [(f"EVT#web#evt_{A[:4]}", "META")]                                                    # the event id stays (no person in it, 90-day TTL); everything else of the account is gone
+    assert sorted(gone) == [(f"DEL#{A}", "META"), (f"EVT#web#evt_{A[:4]}", "META")]    # R554: plus the 14-day deleted-account marker (the account id, expires by TTL);                                                 # the event id stays (no person in it, 90-day TTL); everything else of the account is gone
     assert {k: v for k, v in rows.items() if k in before_b} == before_b                                  # B's rows are untouched
     assert deletion.inventory(A)["pay_rows"] == 0 and snapshot(w, B)["pay_rows"] > 0
 

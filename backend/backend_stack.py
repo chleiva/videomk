@@ -804,6 +804,7 @@ class BackendStack(Stack):
             vidup_bucket=__import__("vidup_stack").bucket_name(stage, self.account) if vidup_flag else None,
             lv_bucket=__import__("lv_stack").bucket_name(stage, self.account) if str(self.node.try_get_context("lvDeletion") or "").lower() in ("1", "true") else None,   # R251: the customer long-video stack's data: its originals, work files, results and jobs (-c lvDeletion=1, once that stack is deployed)
             pay_table=str(self.node.try_get_context("payTable")) if self.node.try_get_context("payTable") else None,   # R353: the pay stack's table name (its output PayTableName), by name only, so account deletion also covers payments data (-c payTable=<name> once the pay stack is deployed)
+            pay_stripe_secret=str(self.node.try_get_context("payStripeSecret")) if self.node.try_get_context("payStripeSecret") else None,   # R554: the Stripe secret NAME the deletion worker may read to cancel web subscriptions (-c payStripeSecret=videomk/<stage>/pay/stripe, together with payTable)
             lv_jobs_table=f"videomk-{stage}-lv-jobs" if str(self.node.try_get_context("lvDeletion") or "").lower() in ("1", "true") else None,
             lvd_bucket=__import__("lv_digest_stack").bucket_name(stage, self.account) if str(self.node.try_get_context("videoDigest") or "").lower() in ("1", "true") else None,   # R247: the digest stack's bucket, by name only (-c videoDigest=1 once that stack is deployed)
         )

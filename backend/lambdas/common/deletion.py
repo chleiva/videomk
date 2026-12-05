@@ -41,7 +41,7 @@ logger = logging.getLogger()
 USER_RE = re.compile(r"^[A-Za-z0-9-]{8,64}$")
 VIDEO_RE = re.compile(r"^[A-Za-z0-9_-]{8,80}$")
 
-STEPS = ["begin", "executions", "media", "videos", "vidup", "wallet", "payments", "usage", "flags", "safety", "feedback", "tombstone", "settle", "recheck", "cognito", "finish"]
+STEPS = ["begin", "subscriptions", "executions", "media", "videos", "vidup", "wallet", "payments", "usage", "flags", "safety", "feedback", "tombstone", "settle", "recheck", "cognito", "finish"]
 DATA_STEPS = ["media", "videos", "vidup", "wallet", "payments", "usage", "flags", "safety", "feedback"]
 
 # every usage-table partition a person can have (code: usage.consume(f"<prefix>:{user}") and the plain `user` of the daily video quota)
@@ -60,6 +60,8 @@ SHARED_PREFIXES = ("music/",)   # the shared music catalogue: belongs to nobody
 SAFETY_KEEP_DAYS = 90      # privacy policy: stops are kept 90 days
 TAX_KEEP_DAYS = 7 * 365    # R353 (docs/gdpr/03_RETENTION_SCHEDULE.md 2.5 and row 37): the minimal accounting record of a purchase is kept 7 years from the payment (UK company records: 6 years after the end of the accounting period, rounded up; the accountant confirms)
 TAX_PREFIX = "TAX#"        # pay table partition of the kept records: TAX#<hashed account reference>, one row per order or subscription
+DEL_MARK_PREFIX = "DEL#"   # R554: pay table marker row `DEL#<account>` written before a web subscription is cancelled: the pay stack ignores late Stripe events of a deleted account (no row, wallet or link is recreated)
+DEL_MARK_DAYS = 14         # Stripe retries an event for at most 3 days; the marker (account id only) expires by TTL
 TEST_ENVS = ("test", "sandbox")   # store/provider test purchases are no accounting records: deleted with the account
 JOB_KEEP_DAYS = 30         # how long a finished job record stays (then DynamoDB TTL removes it)
 MAX_FAILS = 30             # consecutive failures of one step before the job is marked stuck (about 7 hours with the backoff below)
@@ -536,15 +538,76 @@ def step_payments(user: str, budget: Budget, now: Optional[float] = None) -> Dic
         customers.add(str(link["customer"]))
     own = [{"pk": f"LINK#USER#{user}", "sk": "META"}, {"pk": f"LINK#APPLE#USER#{user.lower()}", "sk": "META"}, {"pk": f"USR#{user}", "sk": "META"}] + [{"pk": f"LINK#CUS#{c}", "sk": "META"} for c in sorted(customers)]
     kept = 0
+    ended = set((table.get_item(Key={"pk": f"{DEL_MARK_PREFIX}{user}", "sk": "META"}).get("Item") or {}).get("cancelled") or [])   # R554: subscriptions ended by this deletion
     for r in rows:
         if str(r["pk"]).startswith(("ORD#", "SUB#")):
             rec = tax_record(r, country)
+            if rec and r.get("store_sub") in ended:
+                rec["ended_by"] = "account_deletion"
             if rec:
                 table.put_item(Item={"pk": ref, "sk": str(r["pk"]), **rec})   # the same key on a repeat: it is the same record
                 kept += 1
     seen = {(k["pk"], k["sk"]) for k in keys}
     keys += [k for k in own if (k["pk"], k["sk"]) not in seen and table.get_item(Key=k).get("Item")]   # only rows that exist (a second run finds none)
     return {"rows": _delete_keys(table, keys, budget) if keys else 0, "kept": kept}
+
+
+def cancel_on_delete_enabled() -> bool:
+    """R554 (docs/CANCEL_ON_DELETE_R554.md): the knob PLANS_CANCEL_ON_DELETE_DEFAULT, "1" (on) on QA and prod: it only stops charges."""
+    return os.environ.get("PLANS_CANCEL_ON_DELETE_DEFAULT", "1") != "0"
+
+
+def _stripe_client() -> Any:
+    """The Stripe client of the pay stack (secret read by NAME from Secrets Manager). A test injects a fake with set_client("stripe", ...). Any failure raises: the step is retried, never skipped."""
+    c = _cache.get("stripe")
+    if c is not None:
+        return c
+    if not os.environ.get("STRIPE_SECRET_NAME"):
+        raise RuntimeError("stripe_not_configured")   # a person with Stripe data and no way to cancel: wait and alarm (the owner adds the secret name and read permission to this function)
+    from common import pay_stripe
+    return pay_stripe.StripeClient(pay_stripe.load_secrets()["secret_key"])
+
+
+def step_subscriptions(user: str, budget: Budget, now: Optional[float] = None, job: Optional[Dict[str, Any]] = None) -> Dict[str, int]:
+    """R554: money must never keep being taken from a person who deleted the account. Every live web (Stripe) subscription of the person is cancelled at once (no proration, no final invoice; the 14-day
+    refund is NOT applied here: the owner decides). Runs BEFORE any record is removed, and again in `recheck`. Sources: the SUB# rows of the pay table (channel web, not ended) AND Stripe's own list for the
+    person's customer(s). First a marker `DEL#<account>` is written to the pay table so that the `customer.subscription.deleted` event that follows does not recreate rows. Idempotent (Stripe key per job and
+    subscription; an already gone subscription counts as done). Fails when Stripe cannot be reached: the job retries with backoff and alarms, it never moves on. Google Play and Apple subscriptions cannot be
+    cancelled from here (the person does it in the store; the delete screens say so): they are only counted. Skipped where the pay stack is not set up or the knob is off."""
+    if not os.environ.get("PAY_TABLE") or not cancel_on_delete_enabled():
+        return {"skipped": 1}
+    from common import pay_stripe
+    table = ddb().Table(os.environ["PAY_TABLE"])
+    rows = list(_scan_all(table, budget, FilterExpression=Attr("user_id").eq(user) & Attr("pk").begins_with("SUB#")))
+    web = sorted({str(r["pk"]).split("#", 2)[2] for r in rows if r.get("channel") == "web" and str(r["pk"]).startswith("SUB#web#") and r.get("state") in ("active", "grace", "hold", "pending")})
+    store = sum(1 for r in rows if r.get("channel") in ("google", "apple") and r.get("state") in ("active", "grace", "hold", "pending"))
+    customers = {str(r["customer"]) for r in rows if r.get("customer") and r.get("channel") == "web"}
+    link = table.get_item(Key={"pk": f"LINK#USER#{user}", "sk": "META"}).get("Item") or {}
+    if link.get("customer"):
+        customers.add(str(link["customer"]))
+    if not web and not customers:
+        return {"cancelled": 0, "store_managed": store}
+    t = int(time.time() if now is None else now)
+    client = _stripe_client()
+    ids = set(web)
+    for c in sorted(customers):
+        budget.check()
+        for s in client.list_subscriptions(c):
+            if s.get("status") in pay_stripe.LIVE_STRIPE_STATUSES and s.get("id"):
+                ids.add(str(s["id"]))
+    old = table.get_item(Key={"pk": f"{DEL_MARK_PREFIX}{user}", "sk": "META"}).get("Item") or {}
+    table.put_item(Item={"pk": f"{DEL_MARK_PREFIX}{user}", "sk": "META", "at": int(old.get("at") or t), "cancelled": sorted(ids | set(old.get("cancelled") or [])), "ttl": t + DEL_MARK_DAYS * 86400})   # BEFORE the first cancel
+    job_id = int((job or {}).get("created_at") or 0)
+    done = 0
+    for sub_id in sorted(ids):
+        budget.check()
+        try:
+            client.cancel_subscription(sub_id, idempotency_key=f"acctdel-{user}-{job_id}-{sub_id}")
+        except pay_stripe.StripeError as e:
+            if e.status != 404:   # already gone is fine; anything else (network, 5xx, 429, a refused key) raises and the step is retried
+                raise
+        done += 1
+    return {"cancelled": done, "store_managed": store}
 
 
 def step_usage(user: str, budget: Budget) -> Dict[str, int]:
@@ -651,6 +714,8 @@ def _step_fn(name: str, user: str, username: Optional[str], budget: Budget, now:
         # the wait for old tokens to expire starts NOW (after the last token could be issued), not at the request: a delayed first step must not shorten it
         _update(user, "SET username = :u, settle_at = :s", None, {":u": pu["username"], ":s": int(now) + int(os.environ.get("DELETION_SETTLE_SECONDS", "3900"))})
         return {"user": "disabled"}
+    if name == "subscriptions":
+        return step_subscriptions(user, budget, now, job)
     if name == "executions":
         return step_executions(user, budget)
     if name in DATA_STEPS:
@@ -658,7 +723,7 @@ def _step_fn(name: str, user: str, username: Optional[str], budget: Budget, now:
     if name == "tombstone":
         return step_tombstone(user, username, now)
     if name == "recheck":
-        return {s: _step_fn(s, user, username, budget, now, job) for s in DATA_STEPS}
+        return {s: _step_fn(s, user, username, budget, now, job) for s in ["subscriptions"] + DATA_STEPS}   # a checkout started with a still-valid token is cancelled before its rows go
     if name == "cognito":
         pu = find_pool_user(user, username)
         if pu is None:

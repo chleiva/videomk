@@ -91,6 +91,7 @@
     <string name="deletion_item_credits">Your credits, including any you have left</string>
     <string name="deletion_item_signin">Your sign-in</string>
     <string name="deletion_irreversible">This can\'t be undone.</string>
+    <string name="deletion_play_note">If you pay for a plan through Google Play, cancel it in the Play Store first. Deleting your account does not cancel a Google Play subscription.</string>
     <string name="deletion_next_title">What happens next</string>
     <string name="deletion_next">Your data is removed within minutes and your sign-in within about an hour or two. If you want to sign up again with the same email, please wait until then.</string>
     <string name="deletion_reauth_note">To make sure it\'s you, you may be asked to sign in again first.</string>

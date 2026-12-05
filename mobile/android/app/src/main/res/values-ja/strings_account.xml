@@ -78,6 +78,7 @@
     <string name="deletion_item_credits">残っている分を含むすべてのクレジット</string>
     <string name="deletion_item_signin">ログイン情報</string>
     <string name="deletion_irreversible">この操作は取り消せません。</string>
+    <string name="deletion_play_note">Google Playでプランを購入している場合は、先にPlayストアで解約してください。アカウントを削除しても、Google Playの定期購入は解約されません。</string>
     <string name="deletion_next_title">この後の流れ</string>
     <string name="deletion_next">データは数分以内に、ログイン情報は1〜2時間ほどで削除されます。同じメールアドレスで再登録する場合は、それまでお待ちください。</string>
     <string name="deletion_reauth_note">ご本人確認のため、最初にもう一度ログインを求められる場合があります。</string>

@@ -78,6 +78,7 @@
     <string name="deletion_item_credits">남은 크레딧을 포함한 모든 크레딧</string>
     <string name="deletion_item_signin">로그인 정보</string>
     <string name="deletion_irreversible">되돌릴 수 없어요.</string>
+    <string name="deletion_play_note">Google Play로 요금제를 결제 중이라면 먼저 Play 스토어에서 해지해 주세요. 계정을 삭제해도 Google Play 구독은 해지되지 않아요.</string>
     <string name="deletion_next_title">이후 진행 과정</string>
     <string name="deletion_next">데이터는 몇 분 안에, 로그인 정보는 약 1~2시간 안에 삭제돼요. 같은 이메일로 다시 가입하려면 그때까지 기다려 주세요.</string>
     <string name="deletion_reauth_note">본인 확인을 위해 먼저 다시 로그인하라는 요청을 받을 수 있어요.</string>

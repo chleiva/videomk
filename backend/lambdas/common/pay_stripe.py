@@ -191,7 +191,7 @@ class StripeClient:
         return self._call("POST", "/v1/refunds", {"payment_intent": payment_intent, "amount": int(amount), "metadata": metadata}, idempotency_key=idempotency_key)
 
     def cancel_subscription(self, sub_id: str, *, idempotency_key: str) -> Dict[str, Any]:
-        return self._call("DELETE", f"/v1/subscriptions/{urllib.parse.quote(sub_id, safe='')}", {}, idempotency_key=idempotency_key)
+        return self._call("DELETE", f"/v1/subscriptions/{urllib.parse.quote(sub_id, safe='')}", {"prorate": False, "invoice_now": False}, idempotency_key=idempotency_key)
 
     def list_subscriptions(self, customer: str) -> List[Dict[str, Any]]:
         """Every subscription of one customer, any status (the duplicate check reads Stripe's own word, never only our table)."""
@@ -300,6 +300,10 @@ def snapshot(client: Any, sub_id: str, *, now: float, event_at: Optional[int] = 
     if not user:
         pay_metrics.emit("OrphanRenewal")
         logger.warning("PAY_ORPHAN_SUBSCRIPTION sub=%s", sub_id)
+        return None
+    if eng.account_deleted(user):
+        pay_metrics.emit("DeletedAccountEvent")
+        logger.warning("PAY_DELETED_ACCOUNT_EVENT sub=%s", sub_id)
         return None
     state, end, grace_until, renews = state_of(sub, now=now, grace_days=int(cfg["past_due_grace_days"]))
     start, _ = period(sub)
@@ -433,6 +437,9 @@ def handle_event(event: Dict[str, Any], client: Any, *, now: Optional[float] = N
         customer = obj.get("customer") if isinstance(obj.get("customer"), str) else _g(obj, "customer", "id")
         user = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("user_id")
         if customer and user:
+            if eng.account_deleted(user):
+                pay_metrics.emit("DeletedAccountEvent")
+                return {"applied": False, "reason": "account_deleted"}
             owner = eng.user_of_customer(customer)
             if owner and owner != user:   # a customer belongs to ONE account for good: a conflicting claim is counted and never relinks it
                 pay_metrics.emit("CustomerLinkConflict")

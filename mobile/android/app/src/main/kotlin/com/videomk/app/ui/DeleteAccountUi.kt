@@ -150,6 +150,7 @@ private fun Form(typed: String, onTyped: (String) -> Unit, onStart: (String) -> 
         }
     }
     Text(DeletionText.IRREVERSIBLE, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.danger, fontWeight = FontWeight.Bold)
+    Text(stringResource(R.string.deletion_play_note), style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.text, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("deletePlayNote"))
     Text(stringResource(R.string.deletion_next_title), style = MaterialTheme.typography.bodyLarge, color = Vmk.colors.text, fontWeight = FontWeight.SemiBold)
     Text(DeletionText.NEXT, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
     Text(DeletionText.REAUTH_NOTE, style = MaterialTheme.typography.bodyMedium, color = Vmk.colors.textSecondary)
