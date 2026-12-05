@@ -46,13 +46,6 @@
    "why": "QA keeps its old metric names (legacyNames); production's carry the stage. Does not change a video."
   },
   {
-   "key": "env:SCRIPT_EFFORT",
-   "qa": "high",
-   "prod": "(not set)",
-   "decision": "align",
-   "why": "CHANGES THE VIDEO: the script writer thinks harder on QA (high) than on production (unset = medium), so QA scripts do not predict production's. Pick one value for both. 'high' costs more model tokens per video: price it first (R358). Set in stages.json context scriptEffort."
-  },
-  {
    "key": "fn:ReservedConcurrentExecutions",
    "qa": "20",
    "prod": "10",

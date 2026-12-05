@@ -14,9 +14,9 @@ STAGES = json.load(open(os.path.join(ROOT, "stages.json")))
 APP = open(os.path.join(ROOT, "app.py")).read()
 
 
-def test_qa_has_high_script_effort_in_its_stage_context_and_prod_does_not():
+def test_qa_and_prod_both_have_high_script_effort_in_their_stage_context():
     assert STAGES["qa"]["context"] == {"scriptEffort": "high"}
-    assert "scriptEffort" not in (STAGES["prod"].get("context") or {})   # not for prod
+    assert STAGES["prod"]["context"]["scriptEffort"] == "high"   # owner decision 5 Dec 2026: prod as QA
     from engine import llm
     assert STAGES["qa"]["context"]["scriptEffort"] in llm.SCRIPT_EFFORTS
 

@@ -68,7 +68,7 @@ def test_the_settings_that_decide_formats_and_languages_are_equal_on_both_stages
 
 def test_the_known_video_changing_differences_are_recorded_as_owner_decisions(result):
     allow = {a["key"]: a for a in ep.load_config()["allow"]}
-    for key in ("knob:sourcing_v2_on", "knob:scene_i18n_on", "env:SCRIPT_EFFORT"):   # 9 scenes against 6, labels that stay English, the writer's effort
+    for key in ("knob:sourcing_v2_on", "knob:scene_i18n_on"):   # SCRIPT_EFFORT equal since 5 Dec; was:   # 9 scenes against 6, labels that stay English, the writer's effort
         assert allow[key]["decision"] == "align" and (allow[key]["qa"], allow[key]["prod"]) != (None, None), key
     assert "LOCALIZED-LABELS" in allow["knob:scene_i18n_on"]["why"]
     assert all(a["decision"] in ("keep", "align") and len(a["why"]) > 20 for a in allow.values())

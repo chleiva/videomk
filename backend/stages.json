@@ -56,6 +56,7 @@
     "videoLanguages": "en,es,fr,de,it,pt,nl,pl,fi",
     "polyglot": true,
     "context": {
+      "scriptEffort": "high",
       "engine": "v2",
       "planner": "v3",
       "readyAspects": "16:9,9:16,1:1,4:5",
