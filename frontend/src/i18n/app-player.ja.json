@@ -392,6 +392,7 @@
  "wallet.pay_credits_month": "毎月{n, plural, other {#クレジット}}",
  "wallet.pay_price_month": "月額{price}",
  "wallet.pay_price_year": "年額{price}",
+ "wallet.pay_currency": "通貨",
  "wallet.pay_choose": "プランを選択",
  "wallet.pay_consent_title": "お支払いの前に",
  "wallet.pay_tick_both": "両方にチェックを入れてください。",

@@ -72,7 +72,7 @@ describe("state 1, no store (production today): the app is coming soon", () => {
     const m = plans(liveStores());
     expect(m).toContain("Plans will be available in the app when it launches"); expect(m).toContain(SOON_EN); expect(m).toContain("Nothing is on sale yet, so nothing can be charged.");
     expect(m).toContain('data-state="soon"'); expect(m).toContain('data-stores="none"');
-    expect(m).toContain("$20.00 a month"); expect(m).toContain("$100.00 a month"); expect(m).toContain("300 credits a month"); expect(m).toContain("2000 credits a month");
+    expect(m).toContain("$20 a month"); expect(m).toContain("$100 a month"); expect(m).toContain("300 credits a month"); expect(m).toContain("2000 credits a month");
     expect(m).toContain("Free videos will be made in the VideoMK app, coming soon."); expect((m.match(/In the app, when it launches/g) ?? []).length).toBe(2);
     expect(m).not.toMatch(/on the web|available on the web|opening soon|data-store=|<img|data-qr/i);   // "Plans will be available in the app", never "on the web"
   });

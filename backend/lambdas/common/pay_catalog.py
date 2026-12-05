@@ -153,3 +153,30 @@ def pack_credits(sku_row: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) 
 
 def active_plan_skus() -> List[Dict[str, Any]]:
     return [{"id": k, **v} for k, v in catalog()["skus"].items() if v["kind"] == "plan" and v["active"]]
+
+
+# ----------------------------------------------------------------------------- R555: the web price in the visitor's currency
+# Amounts live in plans.config()["price_options"] (one source for the main API that shows them and the pay stack that checks them); USD is the base.
+EUROZONE = frozenset("AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split())
+
+
+def currency_for_country(country: Optional[str]) -> str:
+    """The currency a visitor from `country` would expect: GBP for the UK, EUR for the euro area, else USD."""
+    c = (country or "").strip().upper()[:2]
+    return "gbp" if c in ("GB", "UK") else "eur" if c in EUROZONE else "usd"
+
+
+def sku_prices(sku_row: Dict[str, Any], cfg: Optional[Dict[str, Any]] = None) -> Dict[str, int]:
+    """{"usd": 2000, "gbp": 1849} in minor units for a plan SKU (empty for a pack: packs have no fixed price here)."""
+    if sku_row.get("kind") != "plan":
+        return {}
+    return dict(plans.price_table(sku_row["plan"], cfg)["yearly" if sku_row["interval"] == "year" else "monthly"])
+
+
+def checkout_currency(sku_row: Dict[str, Any], wanted: Optional[str], country: Optional[str], cfg: Optional[Dict[str, Any]] = None) -> str:
+    """The currency of a Checkout: the one asked for when the SKU is sold in it, else the one the country suggests when it is, else usd (the base). Never a currency with no configured amount."""
+    have = sku_prices(sku_row, cfg)
+    for c in ((wanted or "").strip().lower(), currency_for_country(country)):
+        if c in have:
+            return c
+    return "usd"

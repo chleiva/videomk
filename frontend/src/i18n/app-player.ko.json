@@ -392,6 +392,7 @@
  "wallet.pay_credits_month": "매월 {n, plural, other {#크레딧}}",
  "wallet.pay_price_month": "월 {price}",
  "wallet.pay_price_year": "연 {price}",
+ "wallet.pay_currency": "통화",
  "wallet.pay_choose": "요금제 선택",
  "wallet.pay_consent_title": "결제 전 확인",
  "wallet.pay_tick_both": "계속하려면 두 항목에 모두 체크해 주세요.",

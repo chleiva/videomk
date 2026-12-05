@@ -62,8 +62,8 @@ describe("the consent: both boxes, the current text, nothing pre-ticked", () => 
 
 describe("words and numbers", () => {
   it("money comes from minor units in the person's language", () => {
-    expect(money(1499, "usd", "en")).toBe("$14.99"); expect(money(1499, "usd", "es")).toMatch(/14,99/); expect(money(0, null, "en")).toBe("$0.00");
-    expect(price(149.99, "en")).toBe("$149.99"); expect(price(null, "en")).toBeNull();
+    expect(money(1499, "usd", "en")).toBe("$14.99"); expect(money(1499, "usd", "es")).toMatch(/14,99/); expect(money(0, null, "en")).toBe("$0"); expect(money(2000, "usd", "en")).toBe("$20"); expect(money(1849, "gbp", "en")).toBe("£18.49"); expect(money(9199, "gbp", "en")).toBe("£91.99");
+    expect(price(149.99, "en")).toBe("$149.99"); expect(price(20, "en")).toBe("$20"); expect(price(null, "en")).toBeNull();
   });
   it("says where the plan is", () => {
     const cur = (o: object) => ({ id: "pro", name: "Pro", state: "active", managedBy: "web", renews: true, periodEnd: null, interval: "month", ...o });

@@ -392,6 +392,7 @@
  "wallet.pay_credits_month": "{n, plural, one {# crédito} other {# créditos}} al mes",
  "wallet.pay_price_month": "{price} al mes",
  "wallet.pay_price_year": "{price} al año",
+ "wallet.pay_currency": "Moneda",
  "wallet.pay_choose": "Elige un plan",
  "wallet.pay_consent_title": "Antes de pagar",
  "wallet.pay_tick_both": "Marca las dos casillas para continuar.",

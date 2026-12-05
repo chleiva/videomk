@@ -53,6 +53,10 @@ PRODUCTS = {
             "web": {"monthly": "max_monthly", "yearly": "max_yearly"}},
 }
 RESOLUTION_ORDER = ("720p", "1080p", "2160p")
+# R555: the currencies besides USD a plan can be sold in on the web. The amounts are NOT here: they are the runtime knob `price_options` (whole minor units, filled from the Play Console so a customer pays
+# the same on every channel). USD stays the base (PRICES_USD).
+PRICE_CURRENCIES = ("gbp", "eur")
+PRICE_INTERVALS = ("monthly", "yearly")
 
 # ----------------------------------------------------------------------------- the knobs
 # name: (default, kind, lowest, highest). Documented one by one in docs/PLANS.md ("Config knobs"); `scripts/plans_admin.py config` shows and sets them.
@@ -181,6 +185,7 @@ KNOBS: Dict[str, tuple] = {
     "media_safety_version": (1, "int", 1, 1000),                 # R285: the version of the safety policy a verdict was given under (`safety: {v}` on the item). Bump it to have every item checked again, lazily, at its next use only. Items checked at add under eager count as version 1
     "lazy_read_factor": (2.0, "float", 1.0, 20.0),               # R285: with lazy, a request with many unread videos reads at most this many times what the video's length can show (length x 0.85 / 6 s a clip); the person's own picks are always read
     "lazy_read_min": (8, "int", 0, 500),                         # R285: ... and never fewer than this many unread videos (a short video with a few videos still reads them all)
+    "price_options": ({}, "price_options", None, None),          # R555: the web price in other currencies, whole minor units, e.g. {"pro": {"monthly": {"gbp": 1849}, "yearly": {"gbp": 18499}}, "max": {...}}; currencies gbp and eur; USD (the base) is PRICES_USD. Must match the Play Console prices. Empty = USD only. `plans_admin.py config set price_options '<json>'`, then pay_stripe_setup.py adds them to the Stripe prices (docs/WEB_CURRENCY_R555.md)
     "pay_api_base": ("", "url", None, None),                     # R279: the pay stack's API address (its ApiUrl output), returned as purchases.api_base so the web knows where to call. Empty = no pay stack
     "pay_tax_mode": ("managed", "tax_mode", None, None),         # R444 (owner, 3 Dec 2026: Agilegency Ltd UK sells, Stripe Managed Payments): 'managed' = Stripe is the merchant of record (Managed Payments must be active on the Stripe account); 'stripe_tax' = plain Checkout with automatic tax, we are the seller. Never switches by itself
     "past_due_grace_days": (7, "int", 0, 60),                    # R279: a card payment that fails keeps the plan this many days (state grace), then the plan is on hold
@@ -413,6 +418,28 @@ def _coerce(name: str, value: Any) -> Any:
         if v and not (v.startswith("https://") and " " not in v and len(v) <= 300):
             raise ValueError(f"{name} must be an https address or empty")
         return v
+    if kind == "price_options":
+        if isinstance(value, str):   # the admin script passes JSON text
+            try:
+                value = json.loads(value or "{}")
+            except ValueError:
+                raise ValueError(f"{name} must be a JSON object") from None
+        if not isinstance(value, dict):
+            raise ValueError(f"{name} must be an object")
+        out: Dict[str, Any] = {}
+        for plan, by_interval in value.items():
+            if plan not in PRICES_USD or not isinstance(by_interval, dict):
+                raise ValueError(f"{name}: unknown plan {plan!r} (use {', '.join(PRICES_USD)})")
+            for interval, by_cur in by_interval.items():
+                if interval not in PRICE_INTERVALS or not isinstance(by_cur, dict):
+                    raise ValueError(f"{name}: {plan} interval must be monthly or yearly")
+                for cur, minor in by_cur.items():
+                    if cur not in PRICE_CURRENCIES:
+                        raise ValueError(f"{name}: currency must be one of {', '.join(PRICE_CURRENCIES)}")
+                    if isinstance(minor, bool) or not isinstance(minor, int) or not (100 <= minor <= 10_000_000):
+                        raise ValueError(f"{name}: {plan} {interval} {cur} must be a whole number of minor units (pence, cents) from 100 to 10000000")
+                    out.setdefault(plan, {}).setdefault(interval, {})[cur] = minor
+        return out
     if kind == "tax_mode":
         if value not in ("stripe_tax", "managed"):
             raise ValueError(f"{name} must be stripe_tax or managed")
@@ -739,11 +766,18 @@ def locked(plan: str, cfg: Optional[Dict[str, Any]] = None) -> List[Dict[str, An
     return out
 
 
+def price_table(plan: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Dict[str, int]]:
+    """R555: {"monthly": {"usd": 2000, "gbp": 1849}, "yearly": {...}} in minor units: the USD base from PRICES_USD plus the amounts of the knob `price_options` (a currency with no amount is simply not offered)."""
+    cfg = config() if cfg is None else cfg
+    extra = (cfg.get("price_options") or {}).get(plan) or {}
+    return {iv: {"usd": int(round(PRICES_USD[plan][iv] * 100)), **{c: int(m) for c, m in (extra.get(iv) or {}).items() if c in PRICE_CURRENCIES}} for iv in PRICE_INTERVALS}
+
+
 def catalog(cfg: Optional[Dict[str, Any]] = None, locale: Optional[str] = None) -> List[Dict[str, Any]]:
     """The three plans as the paywall needs them (ids, numbers, product ids). Prices are indicative until the stores answer."""
     cfg = config() if cfg is None else cfg
     out = []
     for p in ORDER:
         r = rights(p, cfg)
-        out.append({"id": p, "name": r["name"], "rank": r["rank"], "limits": public_limits(r), **({"price_usd": PRICES_USD[p], "products": PRODUCTS[p]} if p in PRICES_USD else {})})
+        out.append({"id": p, "name": r["name"], "rank": r["rank"], "limits": public_limits(r), **({"price_usd": PRICES_USD[p], "prices": price_table(p, cfg), "products": PRODUCTS[p]} if p in PRICES_USD else {})})
     return out

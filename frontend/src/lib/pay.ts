@@ -6,10 +6,13 @@ import { getAuthorizationHeader } from "./auth";
 import { currentLocaleHeaders } from "./i18n";
 import { apiGateway } from "./config";
 
-export interface PlanOption { id: string; name: string; creditsPerMonth: number | null; maxSeconds: number | null; priceMonth: number | null; priceYear: number | null; skuMonth: string | null; skuYear: string | null }
+/** Minor units per lowercase currency code ({ usd: 2000, gbp: 1849 }): what the server's catalogue says the plan costs in each currency it is sold in (R555). USD is always the base. */
+export type Prices = Record<string, number>;
+export interface PlanPrices { month: Prices; year: Prices }
+export interface PlanOption { id: string; name: string; creditsPerMonth: number | null; maxSeconds: number | null; priceMonth: number | null; priceYear: number | null; prices: PlanPrices; skuMonth: string | null; skuYear: string | null }
 export interface CurrentPlan { id: string; name: string; state: string; managedBy: string | null; renews: boolean; periodEnd: string | null; interval: string | null }
 /** One plan of the server's catalogue for the comparison (R443): all three, Free included, whether or not anything can be bought. Credits are what the server sends (already in the ledger unit: `credit_scale` applied). */
-export interface PlanCard { id: string; name: string; creditsPerMonth: number | null; maxSeconds: number | null; maxResolution: string | null; priceMonth: number | null; priceYear: number | null }
+export interface PlanCard { id: string; name: string; creditsPerMonth: number | null; maxSeconds: number | null; maxResolution: string | null; priceMonth: number | null; priceYear: number | null; prices: PlanPrices }
 /** Where a plan can be bought right now, as the server says (`purchases` of GET .../plan): the web needs the pay address too (webOn), the stores are the apps' own. */
 export interface Channels { web: boolean; apple: boolean; google: boolean }
 export interface PlanView { webOn: boolean; apiBase: string | null; current: CurrentPlan | null; options: PlanOption[]; catalog: PlanCard[]; channels: Channels }
@@ -17,6 +20,21 @@ export const NO_VIEW: PlanView = { webOn: false, apiBase: null, current: null, o
 
 const text = (v: unknown, max = 200): string | null => { const s = typeof v === "string" ? v.trim() : ""; return s ? s.slice(0, max) : null; };
 const num = (v: unknown): number | null => { const n = Number(v); return v !== null && v !== "" && Number.isFinite(n) && n >= 0 ? n : null; };
+
+/** The per-currency amounts of one plan from the server (`prices`), always with the USD base from `price_usd` when the server sent only that. Bad entries are dropped: never an amount that is not a positive whole number of minor units. */
+export function parsePrices(x: any): PlanPrices {
+  const one = (by: any, usd: unknown): Prices => {
+    const out: Prices = {};
+    const base = num(usd);
+    if (base !== null && base > 0) out.usd = Math.round(base * 100);
+    for (const [c, v] of Object.entries(by && typeof by === "object" ? by : {})) {
+      const n = Number(v);
+      if (/^[a-z]{3}$/.test(c) && Number.isInteger(n) && n > 0) out[c] = n;
+    }
+    return out;
+  };
+  return { month: one(x?.prices?.monthly, x?.price_usd?.monthly), year: one(x?.prices?.yearly, x?.price_usd?.yearly) };
+}
 
 /** Only an https address is ever called or followed. */
 export function cleanBase(v: unknown): string | null {
@@ -38,14 +56,14 @@ export function parsePlanView(body: unknown): PlanView {
     const pid = text(x?.id, 40);
     const web = x?.products?.web;
     if (!pid || pid === "free" || !web) return [];
-    return [{ id: pid, name: text(x.name, 40) ?? pid, creditsPerMonth: num(x.limits?.credits_per_month), maxSeconds: num(x.limits?.max_seconds), priceMonth: num(x.price_usd?.monthly), priceYear: num(x.price_usd?.yearly), skuMonth: text(web.monthly, 40), skuYear: text(web.yearly, 40) }];
+    return [{ id: pid, name: text(x.name, 40) ?? pid, creditsPerMonth: num(x.limits?.credits_per_month), maxSeconds: num(x.limits?.max_seconds), priceMonth: num(x.price_usd?.monthly), priceYear: num(x.price_usd?.yearly), prices: parsePrices(x), skuMonth: text(web.monthly, 40), skuYear: text(web.yearly, 40) }];
   });
   const RES = ["720p", "1080p", "2160p"];
   const catalog: PlanCard[] = (Array.isArray(b.plans) ? b.plans : []).flatMap((x: any): PlanCard[] => {
     const pid = text(x?.id, 40);
     if (!pid) return [];
     const res = (Array.isArray(x.limits?.resolutions) ? x.limits.resolutions : []).filter((r: unknown): r is string => typeof r === "string").sort((a: string, c: string) => RES.indexOf(a) - RES.indexOf(c));
-    return [{ id: pid, name: text(x.name, 40) ?? pid, creditsPerMonth: num(x.limits?.credits_per_month), maxSeconds: num(x.limits?.max_seconds), maxResolution: res.length ? res[res.length - 1] : null, priceMonth: num(x.price_usd?.monthly), priceYear: num(x.price_usd?.yearly) }];
+    return [{ id: pid, name: text(x.name, 40) ?? pid, creditsPerMonth: num(x.limits?.credits_per_month), maxSeconds: num(x.limits?.max_seconds), maxResolution: res.length ? res[res.length - 1] : null, priceMonth: num(x.price_usd?.monthly), priceYear: num(x.price_usd?.yearly), prices: parsePrices(x) }];
   });
   const channels: Channels = { web: webOn, apple: b.purchases?.apple === true, google: b.purchases?.google === true };
   return { webOn, apiBase, current, options: webOn ? options : [], catalog, channels };
@@ -75,9 +93,9 @@ export function parseOptions(body: unknown): PayOptions | null {
 }
 
 /** The body of POST .../checkout: the sku and the consent of the current text version, both boxes ticked. Null while a box is not ticked: the button stays off. */
-export function checkoutBody(sku: string, consent: PayConsent | null, ticked: boolean[]): { sku: string; consent: { version: string; boxes: boolean[] } } | null {
+export function checkoutBody(sku: string, consent: PayConsent | null, ticked: boolean[], currency?: string): { sku: string; consent: { version: string; boxes: boolean[] }; currency?: string } | null {
   if (!consent || ticked.length !== consent.boxes.length || !ticked.every((x) => x === true)) return null;
-  return { sku, consent: { version: consent.version, boxes: ticked.map(() => true) } };
+  return { sku, consent: { version: consent.version, boxes: ticked.map(() => true) }, ...(currency && currency !== "usd" ? { currency } : {}) };
 }
 
 export function skuFor(opt: PlanOption | undefined, yearly: boolean): string | null { return opt ? (yearly ? opt.skuYear : opt.skuMonth) : null; }
@@ -85,9 +103,38 @@ export function skuFor(opt: PlanOption | undefined, yearly: boolean): string | n
 /** Money from Stripe's integer minor units (all two-decimal currencies we sell in). */
 export function money(minor: number, currency: string | null, locale: string): string {
   const cur = (currency || "usd").toUpperCase();
-  try { return new Intl.NumberFormat(locale, { style: "currency", currency: cur }).format(minor / 100); } catch { return `${(minor / 100).toFixed(2)} ${cur}`; }
+  const whole = minor % 100 === 0;   // R555: "$20", never "$20.00"; real cents stay ("£18.49")
+  try { return new Intl.NumberFormat(locale, { style: "currency", currency: cur, ...(whole ? { minimumFractionDigits: 0, maximumFractionDigits: 0 } : {}) }).format(minor / 100); } catch { return `${whole ? String(minor / 100) : (minor / 100).toFixed(2)} ${cur}`; }
 }
 export function price(usd: number | null, locale: string): string | null { return usd === null ? null : money(Math.round(usd * 100), "usd", locale); }
+
+// ---------------------------------------------------------------- the visitor's currency (R555)
+const EURO = new Set("AT BE HR CY EE FI FR DE GR IE IT LV LT LU MT NL PT SK SI ES".split(" "));
+/** The region of the first browser language that names one ("en-GB" -> "GB"), or null. */
+export function regionOf(langs: readonly string[]): string | null {
+  for (const l of langs) { const m = /^[a-z]{2,3}[-_]([A-Za-z]{2})\b/.exec(String(l)); if (m) return m[1].toUpperCase(); }
+  return null;
+}
+/** The currency a person from this region would expect (the same rule as the server's): pounds in the UK, euros in the euro area, else dollars. */
+export function currencyForRegion(region: string | null): string { const r = (region || "").toUpperCase(); return r === "GB" || r === "UK" ? "gbp" : EURO.has(r) ? "eur" : "usd"; }
+/** The currencies at least one of these prices is quoted in, USD first. */
+export function currenciesOf(all: readonly Prices[]): string[] {
+  const set = new Set<string>(["usd"]);
+  for (const p of all) for (const c of Object.keys(p)) set.add(c);
+  return ["usd", ...[...set].filter((c) => c !== "usd").sort()];
+}
+/** The currency a plan is really sold in for this choice: the chosen one when the plan has an amount in it, else the USD base. */
+export function effectiveCurrency(prices: Prices, wanted: string): string { return prices[wanted] ? wanted : "usd"; }
+/** "£18.49" / "$20" for a plan in the chosen currency (falls back to the USD base; null when there is no price at all). */
+export function priceIn(prices: Prices, wanted: string, locale: string): string | null {
+  const c = effectiveCurrency(prices, wanted);
+  return prices[c] ? money(prices[c], c, locale) : null;
+}
+/** The starting currency: a choice made earlier on the page (none is kept in the browser), else the region of the browser's language, kept only when some plan is sold in it. */
+export function startCurrency(available: readonly string[], langs: readonly string[] = typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : [], saved: string | null = null): string {
+  for (const c of [saved, currencyForRegion(regionOf(langs))]) if (c && available.includes(c)) return c;
+  return "usd";
+}
 
 export type StateLine = "active_renews" | "active_ends" | "grace" | "hold" | "elsewhere" | "free" | "ended";
 /** Which sentence says where the plan is (the words are in the catalogue). */

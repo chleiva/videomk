@@ -475,7 +475,7 @@ def handle_event(event: Dict[str, Any], client: Any, *, now: Optional[float] = N
 
 # ----------------------------------------------------------------------------- the routes' logic (the handler only does HTTP)
 def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *, consent: Any, locale: str, country: Optional[str], origin: str, now: Optional[float] = None,
-                    cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                    cfg: Optional[Dict[str, Any]] = None, currency: Optional[str] = None) -> Dict[str, Any]:
     """Stripe Checkout (hosted page). Refuses (409) a second plan while any plan is active or in grace. Records the consent as proof (CHK# item and the Checkout metadata)."""
     now = int(time.time() if now is None else now)
     cfg = plans.config() if cfg is None else cfg
@@ -512,6 +512,10 @@ def create_checkout(client: Any, user: str, email: Optional[str], sku_id: str, *
         managed = cfg["pay_tax_mode"] == "managed"
         if not managed:   # R450: Stripe refuses custom_text under Managed Payments (sandbox answer: "custom_text cannot be used with Managed Payments"), so the 14-day refund line is on the Checkout page only in the plain mode; the plans page always shows it
             params["custom_text"] = {"submit": {"message": pay_consent.checkout_note(locale)}}
+        cur = pay_catalog.checkout_currency(row, currency, country, cfg) if row["kind"] == "plan" else "usd"
+        if cur != "usd":   # R555: the price carries this currency (setup added it as a currency option); Checkout charges in it. USD is the base and needs no parameter.
+            params["currency"] = cur
+            meta["currency"] = cur
         if row["kind"] == "plan":
             params["subscription_data"] = {"metadata": meta}
         else:

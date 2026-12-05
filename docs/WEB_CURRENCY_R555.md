@@ -1,0 +1,38 @@
+# Web prices in the visitor's currency (R555, 5 Dec 2026)
+
+Owner request: the web Plans page showed "$0.00 / $20.00 / $100.00 a month" and a stale "coming soon" line; UK visitors must see the real price in pounds (the same as Google Play), from Stripe.
+
+## What changed (code, all dark until the lead does the steps below)
+* **No ".00" for whole amounts**: `money()` in `frontend/src/lib/pay.ts` (the only price formatter on the web) prints `$20`, `$100`, `$0`, `£18.49`.
+* **One source of amounts: the runtime knob `price_options`** (plans config, minor units, currencies `gbp` and `eur`; USD stays the base `PRICES_USD`). Empty by default = USD only, nothing changes. Checked on `plans_admin.py config set` (plan, interval, currency, whole minor units 100 to 10,000,000). Read by BOTH the main API (shows the prices) and the pay stack (checks and charges them), so there is no second table to keep in step.
+* **Server catalogue** (`GET .../plan`, `plans.catalog`): every paid plan now has `prices: {monthly: {usd: 2000, gbp: 1849}, yearly: {...}}` in minor units. A currency with no amount is simply absent (never invented). `price_usd` is unchanged.
+* **Pay stack**: `GET .../purchases/web/options` lists `prices` per SKU. `POST .../checkout` accepts `currency` (optional). The Checkout currency is: the one asked for if that SKU has an amount in it, else the one the country suggests (GB gbp, euro area eur; `cloudfront-viewer-country` header or body `country`) if it has an amount, else USD (no `currency` parameter). The currency is also written into the Checkout metadata.
+* **Web page**: the starting currency is the region of the browser language (en-GB gives pounds), only if the catalogue sells in it; a small GBP/EUR/USD switcher appears only when more than one currency is sold (choice lasts the visit; nothing is stored in the browser, as `payUi.test` requires). A plan with no amount in the chosen currency is shown AND bought in USD, so what is shown is what is charged. Free shows `£0` / `$0`.
+* **Setup script** `backend/scripts/pay_stripe_setup.py`: ADDS `currency_options` (tax behaviour `inclusive`, flag `--currency-tax-behavior`) to existing prices, and creates new prices with them. Dry run by default, `--apply` to change, live key needs `--live`, key from a file, never printed. Amounts from `--prices-file FILE` (JSON of the knob's shape) or `--stage qa|prod` (reads the knob from SSM, read only). An option Stripe already has is left alone (a different amount is only reported as DRIFT: Stripe prices are history). A second `--apply` changes nothing.
+* **Copy**: the Free card says "Free videos are made in the VideoMK app." when a store badge is live in the web build OR the server says a channel sells (`purchases.google` or `purchases.apple`); "coming soon" stays only when neither is true. "Paid plans are bought in the VideoMK app, not on the web." still shows only when the web switch is off and an app channel sells. es, ko and ja strings checked (the existing keys are translated; one new key `wallet.pay_currency`: Currency, Moneda, 통화, 通貨). No credits-to-minutes wording, no external payment link in the mobile apps (nothing changed there; Play shows Play's own prices).
+
+## What the lead must provide (numbers and keys)
+Known from the owner's phone: Pro monthly GBP 18.49, Max monthly GBP 91.99. NOT known, do not guess: Pro and Max YEARLY in GBP, and every EUR amount (monthly and yearly). Read them in the Play Console (Monetize, Subscriptions, base plans, the price of the UK and euro countries) so web = Play. Minor units: GBP 18.49 is 1849.
+1. `pro.yearly.gbp`, `max.yearly.gbp` (pence).
+2. `pro.monthly.eur`, `pro.yearly.eur`, `max.monthly.eur`, `max.yearly.eur` (cents). Skip EUR entirely if Play has no euro price you want to match: the page then simply stays GBP and USD.
+3. A short-lived Stripe SETUP key (a restricted key that can write Products and Prices; the runtime key lacks that and is not to be used) saved to a file such as `~/stripe-setup.key` (test key for QA, live for prod).
+
+## Exact steps (once the amounts are known)
+Replace the numbers with the real ones; keep only what you know (a missing currency or interval is just not offered).
+1. Save the amounts to a file, for example `~/prices-r555.json`:
+   `{"pro": {"monthly": {"gbp": 1849}, "yearly": {"gbp": <PENCE>, "eur": <CENTS>}}, "max": {"monthly": {"gbp": 9199}, "yearly": {"gbp": <PENCE>}}}` (add `"eur"` to monthly if known).
+2. Dry run on QA (test key; nothing changes): `python backend/scripts/pay_stripe_setup.py --key-file ~/stripe-test-setup.key --webhook-url https://<QA PayApiUrl>/purchases/webhooks/stripe --prices-file ~/prices-r555.json`
+   Expect lines such as `price pro_monthly: add GBP 1849 (tax inclusive; dry run)`. Then the same with `--apply`. Run it twice: the second run must say `already there` and send nothing.
+3. Put the same amounts in the QA knob: `python backend/scripts/plans_admin.py config set price_options "$(cat ~/prices-r555.json)" --stage qa` (live within a minute; the page and checkout read it). Order matters: Stripe options first (step 2), knob second, so the page never offers a currency Stripe cannot charge.
+4. Deploy the web app and the pay stack on QA (the new code: the catalogue `prices`, the `currency` on checkout). The knob can be set before or after the deploy; with it empty everything is as before.
+5. Check on QA in test mode with a UK browser language: the page shows `£18.49 a month`; switch to USD shows `$20`; a Stripe test checkout in GBP opens in pounds. Two things only Stripe can answer, so look at them on this first test checkout: (a) that Checkout accepts the `currency` parameter together with `managed_payments` (if Stripe refuses, the checkout answers "store unavailable" and the pay log shows `PAY_STRIPE_ERROR call=checkout`; then set the knob back to `{}` and report); (b) a customer who already paid in one currency cannot start a second subscription in another currency (Stripe rule): the same refusal path, with the customer's first currency winning.
+6. Prod: repeat 2 (live key, add `--live`, and `--apply` only after the dry run lines are right), 3 (`--stage prod`) and 4 (deploy the web app and the pay stack on prod). `purchases_web_on` stays the owner's decision.
+7. Rollback at any time: `plans_admin.py config set price_options '{}'` makes the web USD only again within a minute (the Stripe currency options stay but are unused).
+
+## Things to know
+* The base USD prices are created with tax behaviour `exclusive` by the setup script's existing default while the new currency options are `inclusive` (the page says prices include tax, and Play prices include tax). Decide whether the USD base should be inclusive too (`--tax-behavior inclusive` applies only to prices the script creates; an existing USD price cannot be edited). Not changed here.
+* Free creation on the web stays "app only" (reason `app_only` of the server): the Free card line is about where free videos are made, not a claim that the web creates them.
+* The mobile apps and the Android sheet show the store's own price (Play); not touched.
+
+## Tests
+Frontend: `src/components/webCurrency.test.tsx` (new, 8), `src/lib/pay.test.ts`, `plansOverview.test.tsx`, `payUi.test.tsx`, `webAppsComing.test.tsx` (whole amounts, GBP, switcher, checkout body, truthful Free line). Backend: `backend/tests/test_web_currency_r555.py` (22 with both credit scales: knob validation, catalogue, currency choice, checkout, setup dry run, apply, idempotency, drift, files; offline fake Stripe, no key). Ledger labels: web-currency-r555-frontend, web-currency-r555-backend.

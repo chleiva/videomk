@@ -56,7 +56,7 @@ def options(user: str, loc: str, now: float, cfg: Dict[str, Any]) -> Dict[str, A
     ent = entitlements.effective(user, now=now, unlimited=False)
     q = pay_engine.withdraw_quote(user, now=now)
     return {"live": True, "tax_mode": cfg["pay_tax_mode"],
-            "skus": [{"id": k, "kind": v["kind"], "plan": v.get("plan"), "interval": v.get("interval")} for k, v in cat.items() if v["active"]],
+            "skus": [{"id": k, "kind": v["kind"], "plan": v.get("plan"), "interval": v.get("interval"), **({"prices": pay_catalog.sku_prices(v, cfg)} if v["kind"] == "plan" else {})} for k, v in cat.items() if v["active"]],
             "consent": pay_consent.texts(loc), "managed_by": ent["source"] if ent["plan"] != "free" and ent["state"] in ("active", "grace") else None,
             "can_manage": bool(pay_engine.customer_of(user)),
             "withdraw": {"eligible": bool(q.get("eligible")), "until": _iso(q.get("until")), "refund_minor": q.get("refund_minor"), "currency": q.get("currency"), "reason": q.get("reason")}}
@@ -84,7 +84,7 @@ def handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         body = _body(event)
         if action == "checkout":
             country = str(body.get("country") or ((event.get("headers") or {}).get("cloudfront-viewer-country")) or "")[:2].upper()
-            res = pay_stripe.create_checkout(client(), user, _claims(event).get("email"), str(body.get("sku") or ""), consent=body.get("consent"), locale=loc, country=country if len(country) == 2 else None,
+            res = pay_stripe.create_checkout(client(), user, _claims(event).get("email"), str(body.get("sku") or ""), consent=body.get("consent"), locale=loc, currency=str(body.get("currency") or "")[:3] or None, country=country if len(country) == 2 else None,
                                              origin=os.environ["RETURN_ORIGIN"], now=now, cfg=cfg)
         elif action == "portal":
             res = pay_stripe.create_portal(client(), user, origin=os.environ["RETURN_ORIGIN"])
