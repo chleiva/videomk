@@ -30,3 +30,10 @@ Tests: `backend/tests/test_prod_failure_r557_linkedin_video.py` (offline, record
 * The ladder still fails any script far from its asked length by design (owner decision of 3 Dec); a different mismatch of the same kind (a length the request states in words the reader does not know) would fail the same way.
   A future rung could deliver the shorter script and price it by its real length.
 * The generic card does not name the step; `plan_failed_code` could feed a specific card text.
+
+## Deploys and result (5 Dec 2026)
+
+* QA: the Lambda code of commit 23d731bd was already live (a `cdk diff` of QA from that commit showed only the account deleter, which my script lacks the cancel-on-delete flags for: not deployed from here).
+* PROD: `deploy_prod.sh main2` from 23d731bd with SMOKE_AUTH=1 and the two cancel-on-delete flags (edit reverted after). Diff first: 40 Lambda functions, code only. Deployed 147 s. `config show --stage prod` identical before and after (no knob touched);
+  the deleter still has PAY_TABLE and STRIPE_SECRET_NAME.
+* Continue (launcher resume route, owner's user id): the Plan step re-ran with 45 s, 4 beats, planner v3; COMPLETE, 45 s, 1080p 4:5, `r1.mp4`. Frames reviewed (title, text lines, diagram, takeaway, captions). Cost USD 0.157 (script 0.138, speech 0.017, render 0.016). Credits stay refunded.
