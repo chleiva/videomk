@@ -362,14 +362,14 @@ def make_clip(plan: Dict[str, Any], beat: Dict[str, Any], video_id: str, cost_fi
                plan=plan, ctx=ctx, is_edit=cost_field != "cost_usd", beat_started=started)
     own = {"own_library": True} if ours else {}
     if len(queries) > 1:   # a montage: every clip found, reviewed and verified on its own; failed ones dropped, fewer than half left -> the photo
-        result = clips.bounded(lambda: clips.scout_montage(queries, narration, alt, need_seconds=need, **keys, **own))   # R545: a search that stands still never holds the beat past its limit
+        result = clips.bounded(lambda: clips.scout_montage(queries, narration, alt, need_seconds=need, **keys, **own))   # R546: a search that stands still never holds the beat past its limit
         if ctx is not None and not (result and result.get("mp4")):   # the whole montage would become a photo: one general clip may be made instead
             job = clip_ondemand.begin(**ask)
     else:
         result = clips.scout_own(query, narration, alt, need_seconds=need, **{k: v for k, v in keys.items() if k in ("orientation", "hd")}) if ours else None   # ours first
         if not result:
             job = clip_ondemand.begin(**ask) if ctx is not None else None   # not in the library: decide, and generate in the background while the stock search runs
-            result = clips.bounded(lambda: clips.scout_with_retry(query, narration, alt, need_seconds=need, **keys))   # R545 (bounded); one retry with a stock-staple wording when nothing passes; searches the clip_query, the alt wording and shortened forms in one pool
+            result = clips.bounded(lambda: clips.scout_with_retry(query, narration, alt, need_seconds=need, **keys))   # R546 (bounded); one retry with a stock-staple wording when nothing passes; searches the clip_query, the alt wording and shortened forms in one pool
     made = None
     if job is not None:   # a library clip may come (made now, or found by its brief): it is read back FROM THE LIBRARY and checked against the narration like any other
         made = job.wait()

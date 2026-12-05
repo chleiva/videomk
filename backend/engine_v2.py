@@ -165,14 +165,14 @@ class EngineV2(Construct):
             beats_map.item_processor(beat_t)
             timeline_t = invoke(f"{p}Timeline", timeline_fn, result_path="$")
             chunk_t = invoke(f"{p}RenderChunk", chunk_fn)
-            chunk_t.add_retry(errors=["Sandbox.Timedout"], max_attempts=0)   # R545: a chunk that ran out of its 10 minutes takes as long again: no identical retry (QA 4 Dec 2026: three of them, 30 minutes of the video's hour); Recover asks again with smaller pieces
+            chunk_t.add_retry(errors=["Sandbox.Timedout"], max_attempts=0)   # R546: a chunk that ran out of its 10 minutes takes as long again: no identical retry (QA 4 Dec 2026: three of them, 30 minutes of the video's hour); Recover asks again with smaller pieces
             chunk_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(3), max_attempts=2, backoff_rate=2.0)
             chunks_map = sfn.Map(self, f"{p}Chunks", items_path="$.chunks", max_concurrency=render_concurrency)
             if chunk_hd_fn is None:
                 chunks_map.item_processor(chunk_t)
             else:   # the timeline step marks every chunk `big` (4K final render) or not: HD chunks go to the smaller function
                 chunk_hd_t = invoke(f"{p}RenderChunkHd", chunk_hd_fn)
-                chunk_hd_t.add_retry(errors=["Sandbox.Timedout"], max_attempts=0)   # R545: as above
+                chunk_hd_t.add_retry(errors=["Sandbox.Timedout"], max_attempts=0)   # R546: as above
                 chunk_hd_t.add_retry(errors=["States.TaskFailed"], interval=Duration.seconds(3), max_attempts=2, backoff_rate=2.0)
                 pick = sfn.Choice(self, f"{p}ChunkSize?")
                 pick.when(sfn.Condition.boolean_equals("$.big", True), chunk_t).otherwise(chunk_hd_t)

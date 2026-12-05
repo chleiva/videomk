@@ -751,11 +751,11 @@ def scout_own(query: str, narration: str, alt: str = "", *, need_seconds: float 
 
 
 # ----------------------------------------------------------------------------- one retry with a stock-staple wording
-SEARCH_HARD_S = float(os.environ.get("CLIP_SEARCH_HARD_S", "120"))   # R545: the most a beat waits for its whole stock-footage search (the beat function has 300 s)
+SEARCH_HARD_S = float(os.environ.get("CLIP_SEARCH_HARD_S", "120"))   # R546: the most a beat waits for its whole stock-footage search (the beat function has 300 s)
 
 
 def bounded(fn: Callable[[], Any], seconds: float = SEARCH_HARD_S, default: Any = None) -> Any:
-    """`fn()` with a wall-clock limit (R545). A search that is still running when the time is up is given up on (its thread is left to finish by itself, nothing waits for it) and `default`
+    """`fn()` with a wall-clock limit (R546). A search that is still running when the time is up is given up on (its thread is left to finish by itself, nothing waits for it) and `default`
     is returned: the beat then falls back to its photo, exactly as for a search that found nothing. QA 4 Dec 2026: one stock search stood still for the whole 300 s of its function, twice,
     and the identical retries (Step Functions) took 10 minutes of the video's hour. An exception of `fn` is raised as it would have been. `seconds` <= 0: no limit."""
     if seconds <= 0:
