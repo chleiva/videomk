@@ -1,4 +1,4 @@
-# R546: QA failure of 4 Dec 2026, a 12-minute Spanish video ended TIMED_OUT after one hour
+# R547: QA failure of 4 Dec 2026, a 12-minute Spanish video ended TIMED_OUT after one hour
 
 Video `5b161b6a-50f4-5502-83a5-72fecef0582b` (QA, owner account, Android 484800 to 484802), "La hora de dormir sin batallas: rutinas que dan calma", 12 minutes, 1080p, planner v3.
 Created 2026-12-04 21:03:25 UTC. `status FAILED`, `failure_code TIMED_OUT`, `failed_stage producing`, `refunded true` (25 credits), `cost_usd 1.27` (`c_render` 0.40).
@@ -32,7 +32,7 @@ Even without the beat stall, the second render would have failed again: the caus
   (the larger of 30 s and twice the per-read timeout).
 * Not changed: the generic card text. A follow-up could record the failed step on the row for the execution guard.
 
-Tests: `backend/tests/test_qa_failure_r546_long_es_video.py` (22, offline, saved timeline `tests/fixtures/r546/timeline_failed_video.json`, USD 0). Labels `r546-*` in test-evidence, calm pins each in
+Tests: `backend/tests/test_qa_failure_r547_long_es_video.py` (22, offline, saved timeline `tests/fixtures/r547/timeline_failed_video.json`, USD 0). Labels `r547-*` in test-evidence, calm pins each in
 their own process.
 
 ## Prod

@@ -59,7 +59,7 @@ _opener = urllib.request.build_opener(_NoCrossSchemeRedirect)
 
 
 def _read_within(resp: Any, limit: int, deadline: float, clock: Callable[[], float] = time.monotonic) -> bytes:
-    """`resp.read(limit)` in pieces, with a deadline for the WHOLE body (R546). The socket timeout of `urlopen` restarts at every byte, so a server that sends a byte every few seconds held a
+    """`resp.read(limit)` in pieces, with a deadline for the WHOLE body (R547). The socket timeout of `urlopen` restarts at every byte, so a server that sends a byte every few seconds held a
     beat function until its Lambda limit (QA 4 Dec 2026). Past the deadline: FetchError, which every caller already treats as 'this file is unusable' (the next candidate is tried).
     The bytes returned are exactly what `resp.read(limit)` returns for a body that arrives in time."""
     parts: List[bytes] = []
@@ -84,7 +84,7 @@ def fetch_bytes(url: str, *, max_bytes: int = 15_000_000, timeout: int = 20, hea
     req = urllib.request.Request(url, headers={"User-Agent": user_agent(), **(headers or {})})
     try:
         with _opener.open(req, timeout=timeout) as resp:
-            data = _read_within(resp, max_bytes + 1, time.monotonic() + max(30.0, 2.0 * timeout))   # R546: `timeout` is per socket read; a body that trickles in must still end
+            data = _read_within(resp, max_bytes + 1, time.monotonic() + max(30.0, 2.0 * timeout))   # R547: `timeout` is per socket read; a body that trickles in must still end
     except FetchError:
         raise
     except urllib.error.HTTPError as e:   # status only: the status is what a caller needs to decide to retry

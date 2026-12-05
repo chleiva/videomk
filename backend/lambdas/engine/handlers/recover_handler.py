@@ -39,7 +39,7 @@ CHUNK_CAP_START = int(os.environ.get("CHUNK_MAX_FRAMES_HD", "800") or 800) or 80
 
 
 def smaller_pieces(item: Dict[str, Any], event: Dict[str, Any]) -> int:
-    """R546: the chunk size (frames) the next attempt must use after a RENDER step ran out of its Lambda time, else 0. A time limit is not a passing fault: the same chunk takes the same time
+    """R547: the chunk size (frames) the next attempt must use after a RENDER step ran out of its Lambda time, else 0. A time limit is not a passing fault: the same chunk takes the same time
     again, so asking again with the same pieces only burns the video's hour (QA, 4 Dec 2026: three 10-minute tries, then the 60-minute limit). Each such failure halves the pieces
     (never below CHUNK_CAP_FLOOR). Any other failure, or any other step, leaves them as they are (0)."""
     err = event.get("error") if isinstance(event.get("error"), dict) else {}
@@ -164,5 +164,5 @@ def prep(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
         raise RuntimeError("no stored plan to continue from")
     plan = awsio.get_json(plan_key)
     return {"video_id": video_id, "user_id": str(item.get("user_id") or event.get("user_id") or ""), "usage_day": item.get("usage_day") or event.get("usage_day"),
-            **({"chunk_cap": int(_f(item.get("chunk_cap")))} if int(_f(item.get("chunk_cap"))) > 0 else {}),   # R546: the smaller pieces a render timeout asked for
+            **({"chunk_cap": int(_f(item.get("chunk_cap")))} if int(_f(item.get("chunk_cap"))) > 0 else {}),   # R547: the smaller pieces a render timeout asked for
             "plot": {"legit": True}, "plan_key": plan_key, "rev": int(item.get("rev") or 1), "mode": "final", "cost_field": "cost_usd", "beat_ids": [b["id"] for b in plan.get("beats") or []]}   # (R314: a recording-led plan has no beats: nothing to voice, the tail goes on to its timeline)

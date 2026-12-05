@@ -1,4 +1,4 @@
-"""R546 (QA failure, 4 Dec 2026, video 5b161b6a): a 12-minute Spanish video ('La hora de dormir sin batallas') ended TIMED_OUT after exactly one hour.
+"""R547 (QA failure, 4 Dec 2026, video 5b161b6a): a 12-minute Spanish video ('La hora de dormir sin batallas') ended TIMED_OUT after exactly one hour.
 
 What the Step Functions history and the logs say (USD 0 here: the timeline is the saved one, nothing is called):
 * render chunk 11 is ONE 35 s scene (a "versus" scene, 1,048 frames). Every other chunk of the video took 0.12 to 0.40 s a frame on the 4 GB render function; this one took 0.57 s a frame,
@@ -20,7 +20,7 @@ from engine.timeline import chunk_plan
 from tests.test_video_recovery import _making, _row, env, stacks, _machine   # noqa: F401  (fixtures and helpers of the recovery tests)
 
 HERE = os.path.dirname(__file__)
-TL = json.load(open(os.path.join(HERE, "fixtures", "r546", "timeline_failed_video.json"), encoding="utf-8"))
+TL = json.load(open(os.path.join(HERE, "fixtures", "r547", "timeline_failed_video.json"), encoding="utf-8"))
 # What the failed run measured on the 4 GB render function: (frames, seconds) of chunk 11 (three times) and the worst finished chunk.
 CHUNK_11 = {"k": 11, "frames": 1048, "seconds": [602, 600, 603]}
 WORST_FINISHED_S_PER_FRAME = 0.4

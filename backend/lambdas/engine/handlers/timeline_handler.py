@@ -18,7 +18,7 @@ CHUNK_MAX_FRAMES_4K = int(os.environ.get("CHUNK_MAX_FRAMES_4K", "180"))
 # A cartoon scene (vector_scene) costs about a second a frame on Lambda (measured on QA: 1.3 s before it was drawn on twos): a video that has one is cut into pieces of
 # at most 5 seconds, like 4K, so no render function works for more than a few minutes of its 10 whatever the scene's length.
 CHUNK_MAX_FRAMES_VECTOR = int(os.environ.get("CHUNK_MAX_FRAMES_VECTOR", "150"))
-# R546: an ordinary 1080p chunk is a whole scene or more, and a scene can run 35 s (1,048 frames). On the 4 GB render function a frame took 0.12 to 0.57 s (QA, 4 Dec 2026: a 35 s "versus"
+# R547: an ordinary 1080p chunk is a whole scene or more, and a scene can run 35 s (1,048 frames). On the 4 GB render function a frame took 0.12 to 0.57 s (QA, 4 Dec 2026: a 35 s "versus"
 # scene needed more than the 600 s of the function, three times in a row, and the video ran out of its hour). A chunk with more frames than this is drawn as even pieces, like 4K and
 # cartoon videos already are, so the slowest frame seen (0.57 s) still ends in under 8 of the function's 10 minutes. 0 = off (the old plan). A chunk of at most this many frames, and so
 # every video whose scenes are short, keeps its plan, its hash and its cached segments exactly.
@@ -151,7 +151,7 @@ def plan_chunks(tl: Dict[str, Any], mode: str = "final"):
 
 
 def hd_cap(tl: Dict[str, Any], mode: str = "final") -> int:
-    """R546: the most frames one ordinary (not 4K) chunk may have: the timeline's own `chunk_max_frames` when a recovery lowered it (a render step that ran out of time is asked again with
+    """R547: the most frames one ordinary (not 4K) chunk may have: the timeline's own `chunk_max_frames` when a recovery lowered it (a render step that ran out of time is asked again with
     smaller pieces: engine/handlers/recover_handler.py), else CHUNK_MAX_FRAMES_HD. 0 = no limit. Every caller of `plan_chunks` reads the same number from the stored timeline, so the
     watermark re-export and the segment mark find the segments the render made."""
     if mode == "preview":
@@ -337,7 +337,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     tl["sources"] = plan.get("sources", [])
     tl["description"] = plan.get("description", "")
     tl["language"] = plan.get("language", "en")
-    if int(event.get("chunk_cap") or 0) > 0:   # R546: a render step of this video ran out of time before: smaller pieces (written only then, so every other timeline is unchanged)
+    if int(event.get("chunk_cap") or 0) > 0:   # R547: a render step of this video ran out of time before: smaller pieces (written only then, so every other timeline is unchanged)
         tl["chunk_max_frames"] = int(event["chunk_cap"])
     key = f"{pfx}timeline_r{rev}.json"
     awsio.put_json(key, tl)
