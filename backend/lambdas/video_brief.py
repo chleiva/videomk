@@ -238,6 +238,50 @@ def _settle_reading(pending: Any, prompt: str) -> None:
         logger.exception("BRIEF_READING_SETTLE_FAILED")
 
 
+class _ReaderRun:
+    """R559: the brief reader's call, asked on a thread of its own BESIDE the request check (the creator waits no longer; the Lambda's 20 s still fit two checks of 7 s)."""
+
+    def __init__(self, user_id: str, prompt: str, cfg: Any) -> None:
+        import threading
+        self.out: Any = None
+        self._t = threading.Thread(target=self._run, args=(user_id, prompt, cfg), daemon=True)
+        self._t.start()
+
+    def _run(self, user_id: str, prompt: str, cfg: Any) -> None:
+        try:
+            from common import brief_reader
+            self.out = brief_reader.get_or_read(user_id, prompt, cfg)
+        except Exception:   # noqa: BLE001 - a reading can never stop a review
+            logger.exception("BRIEF_READER_THREAD_FAILED")
+
+    def result(self, timeout: float = 6.0) -> Any:
+        self._t.join(timeout)
+        return self.out
+
+
+def _reader_questions(run: Any, prompt: str, lang: str, options: Dict[str, Any], model_questions: list) -> list:
+    """R559 (owner rule: up to 3 clarifying questions whenever something needed is unclear, whatever the length of the request): the request check's own question plus the brief reader's (the
+    split of instructions and narration is ambiguous, the text and the asked length contradict each other, the audience or tone is open and decisive), at most `intake.MAX_QUESTIONS_TOTAL`."""
+    try:
+        if run is None or options.get("script_mode") in ("as_written", "about"):
+            return list(model_questions)
+        from common import brief_reader
+        qs = brief_reader.questions(prompt, run.result(), lang, language=options.get("language"))
+        ids = {q["id"] for q in qs}
+        return (qs + [q for q in model_questions if q.get("id") not in ids])[:intake.MAX_QUESTIONS_TOTAL]
+    except Exception:   # noqa: BLE001
+        logger.exception("BRIEF_READER_QUESTIONS_FAILED")
+        return list(model_questions)
+
+
+def _keep_reader_answers(user_id: str, prompt: str, answers: list) -> None:
+    try:
+        from common import brief_reader
+        brief_reader.apply_answers(user_id, prompt, answers)
+    except Exception:   # noqa: BLE001
+        logger.exception("BRIEF_READER_ANSWERS_FAILED")
+
+
 def _recall_reading(user_id: str, prompt: str, cfg: Any) -> None:
     """Round two with option taps only: no model call; the reading kept by round one (if any) answers for the look note."""
     try:
@@ -319,6 +363,7 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     # Round two with only option taps (no free text) changes nothing about the request that was already checked in round one: skip the model, build the brief.
     # (generate checks the request itself again, so skipping the first call cannot bypass anything.)
     if answers and not intake.free_text(answers):
+        _keep_reader_answers(user_id, prompt, answers)   # R559: the answer to the script / length question travels with the reader's reading (the quote and Create decide the same way)
         _remember_answers(user_id, prompt, answers)
         _recall_reading(user_id, prompt, brief_cfg)
         led = _recording_led(user_id, prompt, None, choice, bool(clips))
@@ -326,6 +371,9 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
                      None if led else _understood(prompt, raw_opts, raw_credits, note_lang, i18n.explicit_locale(event), brief_cfg), line_lang=note_lang)
 
     app_lang = i18n.explicit_locale(event)
+    if answers:
+        _keep_reader_answers(user_id, prompt, answers)
+    reader = _ReaderRun(user_id, prompt, brief_cfg) if (not answers and not clips and not media_count and (brief_cfg or {}).get("brief_reader_on") is True) else None   # R559: beside the check
     reading = _start_reading(user_id, prompt, brief_cfg)   # slice 3 of docs/AI_FLOW_REDESIGN.md: the request reading call, BESIDE the safety check (its own thread, its own small prompt; None while the knob is off)
     chk = intake.check(prompt, options=options, media_count=media_count, answers=answers, ask=ask, clips=clips, language=lang_names.name_of(app_lang) if app_lang else None, locale=note_lang,
                        decided=templates.decided_block(tpl) if tpl else None)   # R393: the decided-settings block goes in the USER part of the input (the system prompt is at its size guard)
@@ -347,7 +395,8 @@ def handler(event: Dict[str, Any], context: Any, *, ask: Optional[intake.Ask] = 
     look = {} if rec_led else _look(prompt, options, media_count, note_lang, chk)   # R346: a recording-led request has no look and no look note
     if look.get("note"):
         logger.info("BRIEF_LOOK asked=%s adapted=%s style=%s", look["look"]["asked"], look["look"]["adapted"], look["look"]["style"])
-    if chk.questions and not (first_video.enabled() and first_video.plain_first_request(options, media_count) and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)
-        return json_response(200, {"status": "questions", "questions": chk.questions, **look})
+    all_questions = _reader_questions(reader, prompt, note_lang, options, chk.questions) if reader is not None else chk.questions
+    if all_questions and not (first_video.enabled() and first_video.plain_first_request(options, media_count) and first_video.is_first(user_id)):   # R196: never a question on a person's first video (the safety check above still ran)
+        return json_response(200, {"status": "questions", "questions": all_questions, **look})
     return _done(event, body, prompt, loc, brief, look, _template_extra(tpl, chk.edit, note_lang),
                  None if rec_led else _understood(prompt, raw_opts, raw_credits, note_lang, app_lang, brief_cfg), line_lang=note_lang)

@@ -141,7 +141,17 @@ def asked_seconds(text: str) -> Optional[float]:
     h = _HALF.search(t)
     if h and not (t[:h.start()].split(" ")[-1:] and t[:h.start()].split(" ")[-1] in _SOURCE_DET):
         return 30.0
-    return None
+    return _reader_hint(text)
+
+
+def _reader_hint(text: Any) -> Optional[float]:
+    """R559: the length the brief reader found in the instructions of THIS request (this process has read it: the quote and Create read it just before), when the words above found none ("about a minute
+    please", a phrasing the rules miss). Nothing unless the knob `brief_reader_on` made a reading."""
+    try:
+        from common import brief_reader
+        return brief_reader.cached_length(text)
+    except Exception:   # noqa: BLE001
+        return None
 
 
 _SHORT = ("short", "quick", "brief", "teaser", "trailer", "snappy", "highlights", "highlight reel", "corto", "corta", "breve", "rapido", "rapida", "avance", "resumido")

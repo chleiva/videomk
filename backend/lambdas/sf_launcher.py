@@ -811,7 +811,14 @@ def script_decision(user_id: str, prompt: str, answer: Any, doc_resolved: List[D
                 doc_text = documents.load_text(lambda k: _s3.get_object(Bucket=os.environ["ASSETS_BUCKET"], Key=k)["Body"].read(), user_id, refs[0]["id"])
             except Exception:   # noqa: BLE001 - expired or unreadable: decided as "no text"
                 logger.warning("SCRIPT_MODE_DOC_UNREADABLE")
-        d = script_mode.decide(prompt, form=answer, documents=doc_resolved, document_text=doc_text, language=language, on=True)
+        reading = None
+        try:   # R559 (knob `brief_reader_on`): the brief reader splits the request: the narration is the creator's own text only, the instructions around it are never spoken (the review's reading is reused: one payment)
+            from common import brief_reader
+            reading = brief_reader.get_or_read(user_id, prompt, cfg)
+        except Exception:   # noqa: BLE001
+            logger.exception("BRIEF_READER_FAILED_IN_DECISION")
+        d = script_mode.decide(prompt, form=answer, documents=doc_resolved, document_text=doc_text, language=language, on=True, reading=reading)
+        d.reader_usd = float(getattr(reading, "cost_usd", 0.0) or 0.0) if reading is not None else 0.0
         logger.info("SCRIPT_MODE mode=%s source=%s from=%s words=%s seconds=%s too_long=%s reason=%s", d.mode, d.source, d.text_from, d.words, d.seconds, d.too_long, d.reason)   # counts only, never the words
         return d
     except Exception:   # noqa: BLE001
@@ -1202,7 +1209,7 @@ def handler(event: Dict[str, Any], context: Any):
     gated, look_read, intake_usd = gate_and_look(user_id, prompt, brief, options, i18n.explicit_locale(event))
     if gated:
         return gated
-    brief_usd = _settle_brief_reading(brief_pending, prompt, options)   # bound for the readers below (look note, price class); its cost is the video's `c_brief`
+    brief_usd = _settle_brief_reading(brief_pending, prompt, options) + float(getattr(script, "reader_usd", 0.0) or 0.0)   # (R559: plus the brief reader's call, when Create made it) bound for the readers below (look note, price class); its cost is the video's `c_brief`
     gated_doc, doc_usd = document_safety(user_id, doc_resolved, prompt, i18n.explicit_locale(event) or safety.guess_language(prompt, options.get("language")))   # R408
     if gated_doc:
         return gated_doc

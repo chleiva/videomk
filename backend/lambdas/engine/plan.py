@@ -760,7 +760,7 @@ def _validate_plan(plan: Dict[str, Any], *, max_beats: int = MAX_BEATS, language
         silent = bool(b.get("silent")) or (nwords == 0 and b.get("hold") is not None)
         if silent:
             narration, nwords = "", MIN_BEAT_WORDS
-        if nwords < MIN_BEAT_WORDS:
+        if nwords < (3 if (b.get("speaker") and _ai_knobs.on("brief_reader_on")) else MIN_BEAT_WORDS):   # R559: a short turn of a dialogue the creator wrote ("What do you mean?") is a line, not a beat to drop
             warnings.append(_note("beat_dropped", f"beat {i}: narration too short, dropped", scene=i))
             continue
         if nwords > MAX_BEAT_WORDS:

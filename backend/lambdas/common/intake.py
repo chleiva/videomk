@@ -21,12 +21,12 @@ logger = logging.getLogger()
 Ask = Callable[[str, str], str]   # (system, user) -> text
 
 MIN_PROMPT_CHARS, MAX_PROMPT_CHARS = 10, prompt_limits.DEFAULT_MAX_CHARS   # R407: MAX kept for old imports; clean_prompt reads the server knob
-MODEL_TIMEOUT_S = 6   # was 4: Haiku at medium effort (owner directive 2 Dec 2026) may think a little first; the brief Lambda still fits two attempts (2 x 6 s) plus the second opinion (5 s) in its 20 s
+MODEL_TIMEOUT_S = 7   # R559: was 6 (4 before); two attempts (2 x 7 s) plus the second opinion (5 s) still fit the Lambda's 20 s, and the brief reader runs BESIDE the check. Older note: was 4: Haiku at medium effort (owner directive 2 Dec 2026) may think a little first; the brief Lambda still fits two attempts (2 x 6 s) plus the second opinion (5 s) in its 20 s
 CONFIRM_TIMEOUT_S = 5   # the second opinion is rare and runs on the bigger model: a little more room
 MAX_QUESTIONS, MIN_OPTIONS, MAX_OPTIONS = 1, 2, 5   # one question per turn
 MAX_TEXT_ANSWER, MAX_BRIEF_BYTES = 200, 2048
-MAX_QUESTIONS_TOTAL = 2   # R338: the most questions one request is ever asked (clips attached: both fixed questions at once; the answers end the asking)
-QUESTION_IDS = ("audience", "tone", "focus", "details", "layout", "additions")   # audience: who it is for; tone: how it feels; focus: which meaning, angle or period; details: a missing personal detail; layout, additions (R338): the fixed recording questions (common/ask_effect.py)
+MAX_QUESTIONS_TOTAL = 3   # R559 (owner rule: up to 3 clarifying questions; was 2): the check's own one plus the brief reader's two. R338: the most questions one request is ever asked (clips attached: both fixed questions at once; the answers end the asking)
+QUESTION_IDS = ("audience", "tone", "focus", "details", "layout", "additions", "script", "length")   # audience: who it is for; tone: how it feels; focus: which meaning, angle or period; details: a missing personal detail; layout, additions (R338): the fixed recording questions (common/ask_effect.py)
 BRIEF_KEYS = ("audience", "tone", "focus", "notes")
 SUMMARY_LABELS = (("audience", "For {}"), ("tone", "{}"), ("focus", "Focus: {}"))
 
@@ -168,6 +168,8 @@ def apply_answers(answers: List[Dict[str, Any]]) -> Dict[str, Any]:
         qid, opt, text = a["id"], a.get("option"), a.get("text")
         if qid in ask_effect.IDS:   # R338: the answer's words go to the notes (the planner reads them); its typed effect is common/ask_effect.patch_edit
             notes.append(text or ask_effect.phrase(opt))
+        elif qid in ("script", "length"):   # R559: the brief reader's questions: the answer is kept with its reading (common/brief_reader.apply_answers), not a brief field
+            continue
         elif qid == "details":
             notes.append(text or (option_label(opt) if opt else ""))
         elif opt:
@@ -559,6 +561,7 @@ def check(prompt: str, *, options: Optional[Dict[str, Any]] = None, media_count:
     if gmode != guardrails.OFF:
         return _with_guardrail(gmode, guardrails.wait(gfut), parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
     if parsed is None:
+        logger.warning("INTAKE_FAILED_OPEN scope=%s attempts=%s ms=%s guard=%s", scope, max(1, attempts), ms, gmode)   # R559: the check gave no answer, so no question could be asked: a metric line (the video goes on on the deterministic screen)
         return fallback_check(text, ms=ms, cost_usd=cost)
     return _from_model(parsed, text, ms, cost, confirm_ask, prompt, media_count, clips, answers, locale)
 

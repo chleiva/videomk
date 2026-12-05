@@ -589,13 +589,17 @@ def script_beats(event: Dict[str, Any], own_prompt: str, user_id: str, read=None
         except Exception as e:   # noqa: BLE001 - expired or deleted: the video is made from the words as today, and the record says so
             logging.warning("SCRIPT_MODE_TEXT_UNAVAILABLE %s", type(e).__name__)
             return None, {**sm, "verified": False, "reason": "text_unavailable"}
-    text, _ = script_mode.creator_text(own_prompt, doc)
+    text = script_mode.creator_text_span(own_prompt, sm.get("span")) if sm.get("span") and doc is None else None   # R559: the brief reader's span (offsets the launcher decided; the instructions around the narration are never read)
+    if text is None:
+        text, _ = script_mode.creator_text(own_prompt, doc)
     if script_mode.fingerprint(text) != sm.get("fingerprint"):
         logging.error("SCRIPT_MODE_FINGERPRINT_MISMATCH words=%s priced=%s", len(text.split()), sm.get("words"))   # expected never: the launcher and this step read the same text with the same function
         return None, {**sm, "verified": False, "reason": "fingerprint"}
-    beats = script_mode.split_beats(text)
-    logging.warning("SCRIPT_MODE beats=%s words=%s from=%s", len(beats), len(text.split()), sm.get("from"))   # counts only
-    return beats, {**sm, "beats": len(beats)}
+    beats, who = script_mode.split_turns(text)   # R559: a labelled dialogue ("Narrator 1: ...") is one beat per turn with its speaker; the labels are names, never spoken
+    if not beats:
+        beats, who = script_mode.split_beats(text), []
+    logging.warning("SCRIPT_MODE beats=%s words=%s from=%s speakers=%s", len(beats), len(text.split()), sm.get("from"), len(set(who)))   # counts only
+    return beats, {**sm, "beats": len(beats), **({"speakers": who} if who else {})}
 
 
 def _reuse_result(event: Dict[str, Any], video_id: str, base: Dict[str, Any]) -> Dict[str, Any]:
@@ -674,6 +678,12 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
     base = {"video_id": video_id, "user_id": user_id, "usage_day": event.get("usage_day")}
     prompt_tap.arm(event.get("prompt_tap") is True, video_id=video_id, user_id=user_id, phase="plan")   # R305: only True as the launcher wrote it (an allow-listed test account); anything else switches the tap off
     ai_knobs.set(event.get("ai"))   # R308: the AI quick-win knobs as the launcher wrote them into this video's request (none: everything as before)
+    try:   # R559: the instruction sentences of the request, for the safety net after the script (an instruction is never narrated or captioned); empty (nothing checked) with the knob off
+        from common import brief_reader
+        sm_span = (event.get("script_mode") or {}).get("span") if isinstance(event.get("script_mode"), dict) else None
+        brief_reader.set_context(brief_reader.instruction_sentences(own_prompt, tuple(sm_span) if sm_span else None) if ai_knobs.on("brief_reader_on") else [])
+    except Exception:   # noqa: BLE001 - a check that fails checks nothing
+        logging.exception("BRIEF_READER_CONTEXT_FAILED")
     voices.set_variant_lock(True if event.get("variant_lock") is True else None)   # R297: the stack knob `speech_variant_lock` (off by default) as the launcher wrote it into this video's request
     planner = v3_director.PLANNER
     direct = v3_director.direct
@@ -808,7 +818,7 @@ def handler(event: Dict[str, Any], context: Any) -> Dict[str, Any]:
         else:
             prep_left = [prep] if prep is not None else []   # R308: the early steps belong to the FIRST plan only (a second plan of the first-video gate is a new plan, asked from the start)
             plan_once = lambda ckpt: direct(prompt, minutes=minutes, ask_small=ask_small, ask_big=ask_big, ask_review=ask_review, video_assets=video_assets or None, resolution=event.get("resolution"), language=narration_language.requested(event.get("language"), prompt),   # auto: detected from the description
-                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold", "fv_look") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {}), **({"pictures_asked": pic_asked} if pic_asked else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
+                                     options={**{k: event.get(k) for k in ("platform", "aspect", "brief", "style", "presenter", "look", "cast", "extras", "ingredients", "sketch_style", "music", "theme", "locale", "auto_hold", "fv_look") + (("backdrop",) if stage_bg else ())}, **({"own_media_only": True} if event.get("own_media_only") is True else {}), **({"fixed_beats": fixed_beats} if fixed_beats else {}), **({"fixed_speakers": script_rec["speakers"]} if fixed_beats and script_rec and script_rec.get("speakers") else {}), **({"pictures_asked": pic_asked} if pic_asked else {})},   # (slice 7: `fixed_beats`, the creator's text cut into beats: the narration is fixed)   # own media only: docs/OWN_MEDIA_ONLY.md; auto_hold (R278): the experimental looks Auto may not pick for this request (art_direction.candidates)
                                      region=event.get("region"), theme=event.get("theme"), web_provider=provider, ask_tools=ask_tools, photos=photos, story=story,
                                      max_images_per_minute=event.get("max_images_per_minute", float(os.environ.get("MAX_IMAGES_PER_MINUTE", "10"))),
                                      music_tracks=catalog, checkpoint=ckpt, **extra_kw,

@@ -316,7 +316,8 @@ def _direct_v3(prompt: str, *, calls: stages.Calls, minutes: float, ask_small: C
     run = stages.Run(calls=calls, case=case, language=language, region=region, today=today if info["mode"] == "web" else None, topic=prompt, photos=photos, story=story, video_assets=video_assets,
                      options=options, skill_ids=skill_ids, rate=rate, frame={"aspect": aspect, "resolution": resolution},
                      poly_speakers=dict(poly.speakers) if poly is not None and poly.speakers else None, poly_translation=poly is None or poly.translation != "off", visual_topic=visual,
-                     allow_clips=clips_ok, vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own, fixed=fixed)
+                     allow_clips=clips_ok, vector_candidates=getattr(vpolicy, "candidates", None) if case.cartoon_scenes else None, minutes=minutes, own=own, fixed=fixed,
+                     fixed_speakers=[(str(x) if x else None) for x in ((options or {}).get("fixed_speakers") or [])] if fixed else None)   # R559: the speaker of each beat of a dialogue the creator wrote
     treat = None
     if treatment:   # S1a: the producer's plan (docs/ENGINE_V3_TREATMENT.md); the stage is skipped for a very short video or with nothing to work from, and a failed call leaves the writer on the raw notes
         skip = stages.treatment_skip(minutes, notes, photos, video_assets)

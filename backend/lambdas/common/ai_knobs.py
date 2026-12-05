@@ -119,6 +119,7 @@ BOOL += ("short_budget_up_on",)   # R500 (a statement of its own): the short-for
 BOOL += ("enumeration_check_on",)   # A14 of docs/AI_FLOW_REDESIGN.md (a statement of its own): what the creator enumerated, read and checked (common/enumeration.py, engine/brief_problems.py)
 BOOL += ("creative_brief_model_on",)   # slices 3 and 4 of docs/AI_FLOW_REDESIGN.md (a statement of its own): the request reading call fills the brief (common/brief_reading.py), the plan step's small decisions come from it, no small step cuts the request
 BOOL += ("pictures_choice_on",)   # R521 (a statement of its own): the creator's picture choice, On / Off / Auto (common/pictures_choice.py); read by the launcher, the plan step and the beat step
+BOOL += ("brief_reader_on",)   # R559 (a statement of its own): the brief reader's safety net after the script and the dialogue's short turns (common/brief_reader.py); the reading itself is made by the launcher and the review
 BOOL += ("number_localise_on",)   # R537 (a statement of its own): numbers in drawn free text in the video's language (engine/number_localise.py)
 BOOL += ("animation_sets_on",)   # R536 (a statement of its own): the two animation sets Cartoon and Presenters (common/animation_sets.py); read by the launcher (the form field), capabilities and the plan step (engine/art_direction.py)
 BOOL += ("narration_cjk_on", "voice_longform_on")   # 4 Dec 2026 (owner order, a statement of its own): Korean and Japanese narration; every voice at Polly's best engine (engine/voices.cjk_on, longform_on)

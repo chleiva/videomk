@@ -56,6 +56,15 @@ def words(text: Any) -> List[str]:
     return norm(text).split()
 
 
+_CJK_CH = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")
+
+
+def _count(text: Any) -> int:
+    """Words, with a Korean or Japanese text (no spaces between words) counted at about two characters a word (R559: a short CJK narration is not 'no text')."""
+    t = norm(text)
+    return max(len(t.split()), len(_CJK_CH.findall(t)) // 2)
+
+
 def fingerprint(text: str) -> str:
     """What binds the price token and the engine to THIS text: its words, in order (whitespace does not count)."""
     return hashlib.sha256(" ".join(words(text)).encode("utf-8")).hexdigest()[:16]
@@ -340,6 +349,9 @@ class Decision:
     too_long: bool = False             # longer than the longest video: never cut, the creator is told (code script_too_long)
     reason: Optional[str] = None       # why not: no_text, too_long, rewrite_asked, knob_off
     beats: List[str] = field(default_factory=list)
+    span: Optional[Tuple[int, int]] = None   # R559 (brief reader): where the creator's narration sits in the request (None: today's rule finds it); the instructions around it are never spoken
+    speakers: List[Optional[str]] = field(default_factory=list)   # R559: the speaker of each beat of a dialogue (labels like "Narrator 1:"); [] for a monologue
+    reader_usd: float = 0.0            # R559: what the brief reader's call cost (the video's c_brief)
 
     @property
     def fixed(self) -> bool:
@@ -348,7 +360,10 @@ class Decision:
     def option(self) -> Dict[str, Any]:
         """What the launcher writes into the video's request (`script_mode`) for the plan step: never the text itself (the plan step reads it again from the request or the
         document and checks the fingerprint)."""
-        return {"mode": "creator_text", "from": self.text_from, "source": self.source, "words": self.words, "seconds": self.seconds, "fingerprint": self.fingerprint}   # (no quote of the words: the input of the workflow carries ids and switches only, R353)
+        out = {"mode": "creator_text", "from": self.text_from, "source": self.source, "words": self.words, "seconds": self.seconds, "fingerprint": self.fingerprint}
+        if self.span:
+            out["span"] = [int(self.span[0]), int(self.span[1])]   # R559: offsets only, never the words
+        return out   # (no quote of the words: the input of the workflow carries ids and switches only, R353)
 
     def price_key(self) -> str:
         """The part of the price token's fingerprint that binds the text: a changed text after the quote is re-reviewed (`price_changed`)."""
@@ -365,10 +380,58 @@ class Decision:
         return out
 
 
+# ================================================================================================ a dialogue (R559): "Narrator 1: “...” Narrator 2: “...”"
+_LABEL = re.compile(r"(?:(?<=^)|(?<=[\s\"'\u201c\u201d.!?\u2026]))((?:narrator|speaker|voice|host|guest|person|man|woman|narrador[a]?|locutor[a]?|voz|hablante|\ub098\ub808\uc774\ud130|\ud654\uc790|\u30ca\u30ec\u30fc\u30bf\u30fc|\u8a71\u8005)\s*\d{1,2}|(?-i:[A-Z][\w]{1,14}))\s*[:\uff1a]\s*(?=[\"'\u201c\u2018\u00ab\u300c]|\S)", re.U | re.I)
+_LABEL_NUMBERED = re.compile(r"^(?:narrator|speaker|voice|host|guest|person|man|woman|narrador[a]?|locutor[a]?|voz|hablante|\ub098\ub808\uc774\ud130|\ud654\uc790|\u30ca\u30ec\u30fc\u30bf\u30fc|\u8a71\u8005)\s*\d{1,2}$", re.I | re.U)
+
+
+def turns(text: str) -> List[Tuple[Optional[str], str]]:
+    """A dialogue as [(speaker id, what is said)]: lines labelled "Narrator 1:" / "Speaker 2:" / "Ana:" (two or more different labels, each used at least once, the first at the start of the text).
+    The label is a name, never spoken, and the quotes around a line are not words. [] when the text is not a labelled dialogue (a monologue, one label, a colon in a sentence)."""
+    t = norm(text).strip()
+    marks = [m for m in _LABEL.finditer(t)]
+    numbered = [m for m in marks if _LABEL_NUMBERED.match(m.group(1))]
+    use = numbered if len({m.group(1).lower() for m in numbered}) >= 2 else []
+    if not use:   # names ("Ana: ...", "Luis: ..."): only when the text starts with one and at least two names alternate
+        names = list(marks)
+        cnt: Dict[str, int] = {}
+        for m in names:
+            cnt[m.group(1)] = cnt.get(m.group(1), 0) + 1
+        keep = {k for k, v in cnt.items() if v >= 1}
+        use = [m for m in names if m.group(1) in keep] if len(keep) >= 2 and names and names[0].start() <= 2 and all(v >= 1 for v in cnt.values()) and len(keep) <= 4 else []
+    if len(use) < 2 or use[0].start() > 2 or len({m.group(1).lower() for m in use}) < 2:
+        return []
+    out: List[Tuple[Optional[str], str]] = []
+    for i, m in enumerate(use):
+        end = use[i + 1].start() if i + 1 < len(use) else len(t)
+        said = t[m.end():end].strip()
+        if len(said) >= 2 and said[0] in "\"'\u201c\u2018\u00ab\u300c" and said[-1] in "\"'\u201d\u2019\u00bb\u300d":
+            said = said[1:-1].strip()
+        if said:
+            out.append((re.sub(r"[^a-z0-9]+", "", unicodedata.normalize("NFKD", m.group(1).lower()).encode("ascii", "ignore").decode()) or f"speaker{i + 1}", said))
+    return out if len(out) >= 2 else []
+
+
+def split_turns(text: str) -> Tuple[List[str], List[Optional[str]]]:
+    """(beats, speaker per beat) of a labelled dialogue: one beat per turn (a long turn is cut at sentence ends into beats of the same speaker). ([], []) for a monologue."""
+    ts = turns(text)
+    if not ts:
+        return [], []
+    beats: List[str] = []
+    who: List[Optional[str]] = []
+    for sp, said in ts:
+        parts = split_beats(said) if len(said.split()) > BEAT_MAX else [said]
+        for part in parts:
+            beats.append(part)
+            who.append(sp)
+    return beats, who
+
+
 def _measure(d: Decision, text: str, language: Any) -> Decision:
     d.words = len(words(text))
     d.language = language_of(text, language)
-    d.beats = split_beats(text)
+    tb, tw = split_turns(text)
+    d.beats, d.speakers = (tb, tw) if tb else (split_beats(text), [])
     d.seconds = seconds(text, d.language, d.beats)
     d.minutes = minutes_of(d.seconds)
     d.fingerprint = fingerprint(text)
@@ -379,7 +442,7 @@ def _measure(d: Decision, text: str, language: Any) -> Decision:
 
 
 def decide(prompt: Any, *, form: Any = None, documents: Optional[List[Dict[str, Any]]] = None, document_text: Optional[str] = None, language: Any = None,
-           on: Optional[bool] = None) -> Decision:
+           on: Optional[bool] = None, reading: Any = None) -> Decision:
     """The script mode of ONE request. `form`: the request field `script_mode` (as_written | about | auto). `documents`: the resolved documents (common/documents.resolve):
     a reference document in `verbatim` mode (the chip's Script, or words) is the text; `document_text`: its words (the caller reads them; None when it could not).
     `on`: the knob (None: read it). Off: always "ours" (reason knob_off)."""
@@ -400,13 +463,53 @@ def decide(prompt: Any, *, form: Any = None, documents: Optional[List[Dict[str, 
             return _measure(Decision(mode="creator_text", source=src, text_from="document", evidence=m.group(0) if (m and src == "words") else None), document_text, language)
         return Decision(reason="document_notes")   # the chip says Notes (or the words did not ask): a video about the document, as today; no question
     m = declared(p)
+    if reading is not None:   # R559: the brief reader split the request: the narration is its span, the instructions around it are never spoken (docs/BRIEF_READER_R559.md)
+        got = _decide_read(norm(prompt), form, m, reading, language)
+        if got is not None:
+            return got
     if form == "as_written" or m:
         text, _ = creator_text(p)
         if m and form != "as_written" and wants_rewrite(p):
             return Decision(source="words", reason="rewrite_asked")
-        if len(words(text)) < MIN_WORDS:
+        if _count(text) < MIN_WORDS:
             return Decision(source="form" if form == "as_written" else "words", reason="no_text")
         return _measure(Decision(mode="creator_text", source="form" if form == "as_written" else "words", text_from="prompt", evidence=m.group(0) if m else None), text, language)
     if looks_like_script(p):
         return _measure(Decision(mode="ask", source="inferred", text_from="prompt"), p, language)
     return Decision()
+
+
+def _decide_read(p: str, form: Any, m: Optional[re.Match], reading: Any, language: Any) -> Optional[Decision]:
+    """The decision from the brief reader's span. None: the reader found no narration (today's rules go on, with the instruction sentences taken out of what they narrate: `creator_text_clean`).
+    An answer of the creator (`forced`, or the form) beats the reading; explicit cue (an intro word, a declaration) -> creator_text; a text that only looks like speech and is long -> ask."""
+    forced = getattr(reading, "forced", "") or ""
+    if form == "about" or forced == "about":
+        return Decision(source="form", reason="form_about")
+    span = reading.narration
+    if span is None:
+        return None
+    if getattr(reading, "unclear_split", False) and not forced and form != "as_written":
+        d = Decision(source="inferred", text_from="prompt")   # the review asked the question; without an answer the safe reading is today's video (the request is written for the creator)
+        return d
+    if m and wants_rewrite(p) and form != "as_written" and not forced:
+        return Decision(source="words", reason="rewrite_asked")
+    text = p[span[0]:span[1]]
+    ev = m.group(0) if m else (getattr(reading, "cue", False) and "narration") or None
+    if form == "as_written" or forced == "as_written" or m or reading.cue:
+        d = _measure(Decision(mode="creator_text", source="form" if form == "as_written" else ("form" if forced else "words"), text_from="prompt", evidence=ev if isinstance(ev, str) else None), text, language)
+    elif len(words(text)) >= ASK_MIN_WORDS:
+        d = _measure(Decision(mode="ask", source="inferred", text_from="prompt"), text, language)
+    else:
+        return None
+    d.span = (span[0], span[1])
+    return d
+
+
+def creator_text_span(prompt: Any, span: Any) -> Optional[str]:
+    """The narration of a request from the span the launcher decided (offsets into the request); None when it does not fit this request (then the plan step reads it the old way)."""
+    try:
+        a, b = int(span[0]), int(span[1])
+    except (TypeError, ValueError, IndexError):
+        return None
+    t = norm(prompt)
+    return t[a:b] if 0 <= a < b <= len(t) else None

@@ -449,6 +449,7 @@ class Run:
     talk: Optional[bool] = None   # the treatment gave the video several voices (docs/ENGINE_V3_TREATMENT.md): the beat sheet is asked for a conversation; None: the request's words decide, as before
     ladder_raw: Dict[Any, Dict[str, Any]] = field(default_factory=dict)   # slice 6: (unit tag, beat number) -> the props the writer last answered for a chart, map, equation or diagram the checks still refuse: what the ladder's rungs are made from
     fixed: Optional[List[str]] = None   # slice 7 (docs/SCRIPT_MODE.md): the creator's own text, cut into beats by code (common/script_mode.split_beats): the narration is FIXED; the writer chooses the pictures only
+    fixed_speakers: Optional[List[Optional[str]]] = None   # R559: the speaker of each fixed beat when the creator's text is a labelled dialogue ("Narrator 1: ..."): the label is a name, never spoken; the beat's voice is the speaker's
     fixed_restored: int = 0   # slice 7: how many beats the writer answered with other words than the creator's (put back by code, counted)
     ladder_notes: List[Any] = field(default_factory=list)   # slice 6 of docs/AI_FLOW_REDESIGN.md: the typed notes of the script's degrade ladder (engine/degrade.py), joined to the plan's warnings; empty with the knob `degrade_ladder_on` off
 
@@ -460,6 +461,8 @@ class Run:
         if self.poly_speakers:
             self.speakers = list(self.poly_speakers)
             self.free_speakers = False
+        if self.fixed_speakers and self.fixed and len(self.fixed_speakers) == len(self.fixed) and not self.speakers and self.case.look == "real":
+            self.free_speakers = True   # R559: a dialogue the creator wrote: every beat has a speaker (set by code), so the schema carries one
         self.translation = bool(self.poly_speakers) and self.poly_translation
         self.media_ok = bool(self.photos or self.video_assets)
         self.pauses_ok = not (self.case.conversation or self.poly_speakers)
@@ -626,14 +629,18 @@ def section_block(unit: Unit) -> str:
             "The rules above about the opening hook and the closing takeaway apply only where this section opens or closes the video. Pauses stay rare across the whole video: at most one in this section, only with a reason.")
 
 
-def fixed_block(fixed: Sequence[str]) -> str:
+def fixed_block(fixed: Sequence[str], speakers: Optional[Sequence[Optional[str]]] = None) -> str:
     """Slice 7: the writer's task when the narration is the creator's own text (script mode). The words are given beat by beat; the writer chooses what each beat shows."""
     return (f"THE NARRATION IS FIXED. The person wrote the words of this video and wants them read exactly as written, so the script below is already cut into {len(fixed)} beats. "
             f"Return EXACTLY {len(fixed)} beats, in this order, one for each numbered line, and copy each line into `narration` unchanged: never reword, shorten, lengthen, merge, split, "
             "correct or translate it (the words are checked against the person's text and theirs are used in any case). Add no beat, pause, greeting or closing line of your own. "
             "Your work is the pictures: for each beat choose the `scene_type`, the `intent` and the `chapter` that best show what ITS words say, using the notes for the names, places and "
             "dates on screen. Where the length rules above speak of words per beat or of the total length, they do not apply: the length is the length of this text.\n\n"
-            + "\n".join(f"{i + 1}. {t}" for i, t in enumerate(fixed)))
+            + (("The request above also holds INSTRUCTIONS (format, length, tone, what to show) and TEXTS TO SHOW ON SCREEN (titles, diagram labels, text cards, in quotes): these are never spoken and never part of `narration`; "
+                "use the texts for the scenes (a title card, a timeline or diagram with those labels, a text card) and the instructions for the look. "
+                "Spoken lines are ONLY the numbered lines below.\n\n") if ai_knobs.on("brief_reader_on") else "")
+            + ((f"Each line is said by one speaker (given in brackets): put that id in the beat's `speaker` and list every speaker once in `voices` (two different voices; names are never spoken).\n\n"
+                + "\n".join(f"{i + 1}. [{(speakers[i] if i < len(speakers) else None) or 'narrator'}] {t}" for i, t in enumerate(fixed))) if speakers and len(speakers) == len(fixed) else "\n".join(f"{i + 1}. {t}" for i, t in enumerate(fixed))))
 
 
 def _first_words(text: Any, n: int = 10) -> str:
@@ -675,9 +682,14 @@ def fix_narration(run: Run, sheet: Dict[str, Any]) -> Tuple[Dict[str, Any], int]
             restored += 1
         b = {k: v for k, v in b.items() if k not in ("pause", "narration", "translation")}
         b["narration"] = text
+        if run.fixed_speakers and len(run.fixed_speakers) == len(fixed) and run.free_speakers and not run.speakers:   # R559: the dialogue's speaker is the creator's label, set by code
+            b["speaker"] = run.fixed_speakers[len(out)]
         chapter = b.get("chapter") or chapter
         out.append(b)
     sheet["beats"] = out
+    if run.fixed_speakers and len(run.fixed_speakers) == len(fixed) and run.free_speakers and not run.speakers:
+        have = {str(v.get("id")) for v in (sheet.get("voices") or []) if isinstance(v, dict)}
+        sheet["voices"] = [v for v in (sheet.get("voices") or []) if isinstance(v, dict) and str(v.get("id")) in set(run.fixed_speakers)] + [{"id": s} for s in dict.fromkeys(run.fixed_speakers) if s and s not in have]
     return sheet, restored
 
 
@@ -685,7 +697,7 @@ def s1_prompt(run: Run, unit: Unit) -> P.BeatSheetPrompt:
     bs = P.beat_sheet_prompt(run.topic, unit.notes, unit.minutes, run.case, language=run.language, region=run.region, today=run.today, photos=run.photos or None, story=run.story,
                              video_assets=run.video_assets or None, options=run.options, skill_ids=run.skill_ids, max_images_per_minute=run.rate, frame=run.frame, poly_speakers=run.poly_speakers,
                              poly_translation=run.poly_translation, visual_topic=run.visual_topic, treatment=unit.treatment, dialogue=run.talk)
-    extra = FORMAT_NOTE + (("\n\n" + section_block(unit)) if unit.section else "") + (("\n\n" + fixed_block(run.fixed)) if run.fixed else "")
+    extra = FORMAT_NOTE + (("\n\n" + section_block(unit)) if unit.section else "") + (("\n\n" + fixed_block(run.fixed, run.fixed_speakers)) if run.fixed else "")
     return dataclasses.replace(bs, user=bs.user.replace("Return the JSON beat sheet now.", extra + "\n\nReturn the JSON beat sheet now."))
 
 
@@ -992,6 +1004,13 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
                     if not any(q["beat"] == p["beat"] and q["field"] == "scene_type" for q in out)]
         except Exception:   # noqa: BLE001 - a check that fails checks nothing: never a failed video
             logging.exception("BRIEF_PROBLEMS_FAILED")
+    if ai_knobs.on("brief_reader_on") and not run.fixed:   # R559: a line that reads an instruction of the request aloud is written again (the net after the script removes what is still there)
+        try:
+            from common import brief_reader
+            out += [_problem(i + 1, "narration", "this line reads an instruction of the request aloud (what to make, how long, the tone): the narrator never says instructions; write what the narrator says ABOUT THE TOPIC in this beat instead")
+                    for i in brief_reader.leaks_in(beats) if not any(q["beat"] == i + 1 and q["field"] == "narration" for q in out)]
+        except Exception:   # noqa: BLE001 - a check that fails checks nothing
+            logging.exception("INSTRUCTION_LEAK_PROBLEMS_FAILED")
     if pictures_on(run) and not run.own:   # R521: the picture floor, as ordinary problems (never hard; at most one round of its own, below)
         try:
             out += [p for p in pictures_choice.floor_problems(beats, run.case.picture_tier or "news", first=unit.first, boards=run.case.board_mix, types=run.types, diagrams=ai_knobs.on("diagram_v3_on"))
@@ -1004,6 +1023,28 @@ def sheet_problems(run: Run, unit: Unit, sheet: Any) -> List[Dict[str, Any]]:
     if run.fixed:   # slice 7: the narration is the creator's: its length, its words per beat and what it states are not ours to repair (a fact concern becomes a note, never a rewrite)
         out = [p for p in out if p["field"] not in ("length", "narration")]
     return out
+
+
+def drop_instruction_leaks(run: Run, beats_raw: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """R559 (docs/BRIEF_READER_R559.md): the safety net AFTER the script. A narration line that starts like an instruction copied from the request ("Create a ...", "Aim for ...", "Use this ...", "Keep it ...")
+    and shares its words with an instruction sentence, or that copies one, is removed (the writer already had its repair rounds: problem field `narration`). Recorded in the run's ledger and the log;
+    a script that is ALL instruction fails the video (refunded) instead of shipping. Knob `brief_reader_on` (no context: nothing is checked)."""
+    from common import brief_reader
+    try:
+        bad = brief_reader.leaks_in(beats_raw)
+    except Exception:   # noqa: BLE001 - a check that fails checks nothing
+        logging.exception("INSTRUCTION_LEAK_CHECK_FAILED")
+        return beats_raw
+    if not bad:
+        return beats_raw
+    kept = [b for i, b in enumerate(beats_raw) if i not in set(bad)]
+    logging.warning("INSTRUCTION_LEAK_DROPPED beats=%s of=%s", [i + 1 for i in bad], len(beats_raw))   # counts only, never the words
+    ledger = getattr(getattr(run, "calls", None), "ledger", None)
+    if ledger is not None:
+        ledger.note("instruction_leak_dropped")
+    if not any(str(b.get("narration") or "").strip() for b in kept):
+        raise V3Failure("the script only repeated the request's instructions")
+    return kept
 
 
 def validate_beat_patch(patch: Any, failing: Sequence[int], run: Run) -> List[Dict[str, Any]]:
@@ -1894,6 +1935,7 @@ def assemble(run: Run, head: Dict[str, Any], beats_raw: List[Dict[str, Any]], mi
         ledger = getattr(getattr(run, "calls", None), "ledger", None)
         if ledger is not None:
             ledger.note("v3_dup_beat_dropped")   # counted on the video's row with the other v3 events
+    beats_raw = drop_instruction_leaks(run, beats_raw)   # R559: a beat that reads an instruction of the request aloud is never shipped
     beats_raw, restated = dup_beats.drop_restated_openers(beats_raw)   # R313: the same hand-off said twice (two sections written side by side each wrote it): the section-closing one is dropped
     for d in restated:
         logging.warning("V3_RESTATED_BEAT_DROPPED beat=%d restates beat=%d similarity=%.2f words=%d boundary=%s kept=%s", d["index"] + 1, d["of"] + 1, d["similarity"], d["words"], d["boundary"], d["kept"])
