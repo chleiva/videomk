@@ -225,11 +225,19 @@ def _refund_duplicate(stripe_client: Any, pk: str, now: float, google: Any = Non
         logger.exception("PAY_DUPLICATE_REFUND_FAILED sub=%s", sub["store_sub"])
 
 
+class _LazyStripe:
+    """R551: the Stripe key is read only when a web subscription is actually read. In production the Stripe secret does not exist yet (web payments are off), and the handler used to fail on `client()` before it looked at any
+    subscription: the daily reconcile never ran there. Found while deploying R551 (docs/NEVER_ZERO_CREDITS_R551.md)."""
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(client(), name)
+
+
 def handler(event: Any = None, context: Any = None) -> Dict[str, Any]:
     if isinstance(event, dict) and event.get("mode") == "expiry_sweep":   # R551: the half-hourly rule
-        res = sweep(client(), google_client, apple=apple_client)
+        res = sweep(_LazyStripe(), google_client, apple=apple_client)
         logger.info("PAY_EXPIRY_SWEEP %s", res)
         return res
-    out = run(client(), google_client, apple=apple_client)
+    out = run(_LazyStripe(), google_client, apple=apple_client)
     logger.info("PAY_RECONCILE %s", out)
     return out

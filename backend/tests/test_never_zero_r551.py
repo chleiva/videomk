@@ -271,6 +271,25 @@ def test_the_protection_of_a_pending_purchase_is_bounded_to_a_day(nz):
     assert ent(NOW + 40 + 2 * DAY + 5)["plan"] == "free"
 
 
+# ----------------------------------------------------------------------------- production has no Stripe secret: the handlers must not need it
+def test_the_handlers_run_without_a_stripe_secret_when_there_are_only_play_subscriptions(nz, monkeypatch):
+    from common import pay_stripe
+
+    def missing(*a, **k):
+        raise RuntimeError("Secrets Manager can't find the specified secret")
+    monkeypatch.setattr(pay_stripe, "load_secrets", missing)
+    monkeypatch.setattr(pay_reconcile, "_client", None)
+    buy(nz)
+    note(nz, 4)
+    late = entitlements.add_months(T0, 1) + 3600
+    nz.subs[TOK] = play_sub(TOK, obf=obf(), start=T0, expiry=entitlements.add_months(T0, 2), order="GPA.3300-0001-0001-00001..0", ack="ACKNOWLEDGEMENT_STATE_ACKNOWLEDGED")
+    monkeypatch.setattr(pay_reconcile.time, "time", lambda: late)
+    out = pay_reconcile.handler({"mode": "expiry_sweep"})
+    assert out["renewed"] == 1
+    out = pay_reconcile.handler({})                                                  # the daily reconcile too
+    assert out["errors"] == 0 and out["checked"] >= 1
+
+
 # ----------------------------------------------------------------------------- the stage default
 def test_the_knob_defaults_on_everywhere_by_its_environment_default(monkeypatch):
     plans.set_config(None)

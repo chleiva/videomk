@@ -47,11 +47,15 @@ Only paths 1, 2 (via 1), 3 and 4 used something other than the store's word, and
 6. Drift both ways: the existing daily reconcile compares rows with the store and the entitlement with the rows and counts `ReconcileMismatch` (alarm). R551 adds that a late renewal found by the sweep counts as a mismatch too (a lost or very late message).
 7. The app already shows the real state from `GET .../plan` (grace and hold lines exist in the Plans page); a `verifying` plan shows as the active plan (it never shows Free or zero). A "confirming" copy line is a follow-up (needs 4 languages).
 
-## 4. Tests (`backend/tests/test_never_zero_r551.py`, 41 cases over both ledger scales; CDK tests updated: +3 resources, +1 alarm)
+## 4. Tests (`backend/tests/test_never_zero_r551.py`, 43 cases over both ledger scales; CDK tests updated: +3 resources, +1 alarm)
 
 Late renewal after `period_end` (extends, grants the month once, duplicate message harmless); Google 401/5xx during the sweep and during a SUBSCRIPTION_EXPIRED notification keep plan and credits and raise the metric; the hourly limit; EXPIRED before RENEWED before EXPIRED again; duplicate notifications; a test subscription that really expires (Google EXPIRED) still ends and takes the credits; refund (voided) and REVOKED still end and claw back; grace keeps rights and no new bundle; hold keeps the credits already granted; the owner's case (replacement without an end date keeps Max, then follows Pro; bounded to 24 hours); admin plans keep their clock; knob off restores the old behaviour; the stage default.
 
-## 5. Not proven / residual risks
+## 5. Found while deploying: the daily reconcile never ran in production
+
+The first prod invoke of the new sweep failed with `ResourceNotFoundException` on the Stripe secret: `pay_reconcile.handler` read the Stripe key before looking at any subscription, and production has no Stripe secret (web payments are off). The daily reconcile (03:10 UTC) has therefore failed every night in production since it was deployed (CloudWatch shows the same error; it was not seen because the Google rows were never checked). Fixed in the same commit: the Stripe client is created only when a web subscription is read (`_LazyStripe`), test `test_the_handlers_run_without_a_stripe_secret...`. From the redeploy on, the daily reconcile and the sweep really read Play on production.
+
+## 6. Not proven / residual risks
 
 * No real Google call was made in this work; the replacement-without-expiry shape is taken from the production logs and rows, not from a Play payload dump.
 * A store that never answers keeps rights for ever (by design: alarm, person decides). A subscription whose notifications are lost keeps rights at most until the next sweep (30 minutes) plus the store's answer.
