@@ -5,7 +5,7 @@ import { EXPERIMENTAL, WITHDRAW_DAYS } from "./facts";
 // Publicado el 1 de diciembre de 2026 (R310, registro de cambios en docs/LEGAL_PUBLISHED_2026-12-01.md; misma estructura y mismas cifras que refunds.ts; el inglés prevalece).
 export function esRefunds(): LegalContent {
 	const glance = [
-		"Los planes y los paquetes de créditos todavía no están a la venta. Las reglas de compra de esta página se aplican desde el día en que lo estén; la sección 1 se aplica hoy.",
+		"Los planes de pago se venden en Android a través de Google Play; las compras en la web y en iPhone todavía no están disponibles. Las reglas de compra de esta página se aplican a toda compra; la sección 1 se aplica hoy.",
 		"Dónde compraste decide quién te reembolsa. Una compra en una tienda de aplicaciones la reembolsa la tienda. Una compra en nuestro sitio web la reembolsamos nosotros.",
 		`En nuestro sitio web puedes pedir el reembolso completo de los créditos que no hayas usado en un plazo de ${WITHDRAW_DAYS} días desde la compra, en cualquier país.`,
 		"Los créditos que ya se usaron en videos no se reembolsan, salvo que lo diga la ley o que el servicio no haya funcionado.",

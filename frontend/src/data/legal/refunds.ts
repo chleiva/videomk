@@ -9,7 +9,7 @@ import { koRefunds } from "./refunds.ko";
 // This page describes the website checkout too, so do not link it from the iPhone app (docs/LEGAL_SIGNOFF_2026-11-30.md).
 function en(): LegalContent {
 	const glance = [
-		"Plans and credit packs are not on sale yet. The purchase rules on this page apply from the day they are; section 1 applies today.",
+		"Paid plans are sold through Google Play on Android; purchases on the web and on iPhone are not available yet. The purchase rules on this page apply to every purchase; section 1 applies today.",
 		"Where you bought decides who refunds you. A purchase in an app store is refunded by the store. A purchase on our website is refunded by us.",
 		`On our website you can ask for a full refund of credits you have not used within ${WITHDRAW_DAYS} days of buying, in any country.`,
 		"Credits already used for videos are not refunded, except where the law says so or the service did not work.",
