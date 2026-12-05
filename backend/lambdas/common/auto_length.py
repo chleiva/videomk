@@ -80,11 +80,26 @@ _NOUNS = {"video", "videos", "clip", "teaser", "trailer", "reel", "short", "cut"
           "presentation", "resumen", "avance", "corto", "cortometraje", "pelicula", "historia", "montaje", "version", "presentacion", "largo", "long", "length", "duration", "duracion"}
 _AFTER_CUES = {"long", "max", "maximum", "maximo", "tops", "o", "or", "aprox", "approx", "aproximadamente", "approximately", "de", "of"}   # "2 minutes long", "2 minutos de duracion" (see _after)
 _BEFORE_CUES = {"make", "hazlo", "hazme", "ponlo", "length", "duration", "duracion", "lasting", "last", "lasts", "dure", "dura", "durar", "under", "within", "max", "maximum", "maximo", "about", "around",
-                "approximately", "aprox", "aproximadamente", "most", "than", "unos", "unas", "want", "wanted", "need", "quiero", "necesito", "keep", "mantenlo", "less", "menos"}
+                "approximately", "aprox", "aproximadamente", "most", "than", "unos", "unas", "want", "wanted", "need", "quiero", "necesito", "keep", "mantenlo", "less", "menos",
+                "aim", "aiming", "target", "targeting", "roughly", "apunta"}   # R557: "Aim for 45 seconds"
 _VIDEO_WORDS = {"video", "videos", "reel", "teaser", "clip", "resumen", "trailer", "montaje", "avance"}   # "un video de 90 segundos", "a teaser of 30 seconds"
 _SOURCE_DET = {"this", "that", "my", "the", "these", "those", "esta", "este", "estos", "estas", "mi", "mis", "el", "la", "ese", "esa", "our", "nuestro", "nuestra", "your", "su", "tu", "his", "her"}
 _SOURCE_AFTER = {"of", "from", "del", "desde"}
 _NO_SOURCE_AFTER_DE = {"duracion", "largo"}
+
+
+_RANGE = re.compile(rf"(?<![\w.,:])(?P<a>\d+(?:[.,]\d+)?)\s+(?:(?:to|or|a|y)\s+)?(?P<b>\d+(?:[.,]\d+)?\s*(?:{_UNIT_M}|{_UNIT_S})(?![a-z0-9]))")
+
+
+def _upper_of_range(t: str) -> str:
+    """R557: "40-45 seconds", "40 to 45 seconds", "1-2 minutes" (the text is normalised first: the dash is a space): the ask is the upper end ("45 seconds"). Only when the first number is the smaller."""
+    def one(m: "re.Match[str]") -> str:
+        try:
+            lo, hi = float(m.group("a").replace(",", ".")), float(re.match(r"\d+(?:[.,]\d+)?", m.group("b")).group(0).replace(",", "."))   # type: ignore[union-attr]
+        except (ValueError, AttributeError):
+            return m.group(0)
+        return m.group("b") if lo < hi else m.group(0)
+    return _RANGE.sub(one, t)
 
 
 def _amount_seconds(m: "re.Match[str]") -> float:
@@ -101,7 +116,7 @@ def asked_seconds(text: str) -> Optional[float]:
     """The length the request itself asks for, in seconds, or None. Deterministic, English and Spanish ("a 30 second teaser", "make it 2 minutes", "1.5 minutes", "a minute and a half", "un video de 90 segundos",
     "que dure dos minutos", "medio minuto"). A duration that describes the SOURCE ("summarize this 10 minute talk", "my 5 minute video", "30 seconds of footage") is not an ask: the number must follow a
     cue of length ("video of", "make it", "under", "lasting", "duracion") or sit right before a video noun or "long", and must not follow "this", "my", "the" ... or precede "of". First match wins."""
-    t = _norm(text)
+    t = _upper_of_range(_norm(text))
     if not t:
         return None
     toks = t.split(" ")

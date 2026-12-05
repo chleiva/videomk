@@ -418,6 +418,27 @@ def grace_action(user: str, item: Dict[str, Any], action: Any, loc: str) -> Dict
     return json_response(200, {"message": "grace " + res["state"], **_state(row), "grace": v, **({"phase": "grace"} if v and v["state"] in grace_mod.WAITING else {})})
 
 
+def reconcile_auto_length(item: Dict[str, Any], options: Dict[str, Any]) -> Dict[str, Any]:
+    """R557: a video whose length was Auto and fell to the default only because the reader of the request found no length ("no_media") is planned again with the length the request asks for
+    TODAY (`auto_length.asked_seconds`, which now also reads "Aim for 40-45 seconds"): the stored 3 minutes asked a script of 372 words of a request that names 45 seconds, which failed the
+    planner's length check. A length the person fixed, or one Auto took from media, a deck or the words, is never touched. Pure: returns the options (a copy when it changes)."""
+    try:
+        if item.get("auto_length") is not True or str(item.get("auto_reason") or "") != "no_media":
+            return options
+        from common import auto_length
+        ask = auto_length.asked_seconds(str(item.get("prompt") or ""))
+        if not ask:
+            return options
+        minutes = max(auto_length.MIN_ASKED_S, float(ask)) / 60.0
+        if abs(float(options.get("target_minutes") or 0) - minutes) < 1e-6:
+            return options
+        logger.warning("VIDEO_AUTO_LENGTH_RECONCILED video=%s was=%s now=%s", item.get("video_id"), options.get("target_minutes"), minutes)
+        return {**options, "target_minutes": minutes}
+    except Exception:   # noqa: BLE001 - never blocks a continue
+        logger.exception("VIDEO_AUTO_LENGTH_RECONCILE_FAILED")
+        return options
+
+
 def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]:
     """POST /users/{user_id}/videos/{video_id}/resume (docs/VIDEO_RECOVERY_2026-11-29.md): "Try again from where it stopped". The SAME video continues from its stored plan: the plan, the
     speech, the render segments and the timeline that exist are used as they are, nothing is made twice and no model is called. Never charged: the failed attempt was refunded when it failed
@@ -458,7 +479,7 @@ def resume_handler(event: Dict[str, Any], context: Any = None) -> Dict[str, Any]
         not_ready, options = restore_media(user, video_id, item, req, loc)   # the photos are given back as in "Try again": all of them, or a clear 409
         if not_ready:
             return not_ready
-        start_input = exec_input.strip({"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": start_input["usage_day"], **options})
+        start_input = exec_input.strip({"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": start_input["usage_day"], **reconcile_auto_length(item, options)})
     n = recovery.resumes_used(item)
     now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     stage = recovery.failed_stage(item)
@@ -586,7 +607,7 @@ def plan_retry_input(event: Dict[str, Any], context: Any = None) -> Dict[str, An
     not_ready, options = restore_media(user, video_id, item, req, "en")
     if not_ready:
         raise RuntimeError("photos are not available")
-    return exec_input.strip({"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), **options})   # R353
+    return exec_input.strip({"user_id": user, "video_id": video_id, "prompt": str(item.get("prompt") or ""), "usage_day": item.get("usage_day") or time.strftime("%Y-%m-%d", time.gmtime()), **reconcile_auto_length(item, options)})   # R353
 
 
 def _execution_arn(item: Dict[str, Any]) -> Optional[str]:
