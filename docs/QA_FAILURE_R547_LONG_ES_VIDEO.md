@@ -48,3 +48,9 @@ default, `CHUNK_MAX_FRAMES_HD`). Not deployed by this work.
 * "Continue from where it stopped" (the launcher's resume route, owner's user id): execution `5b161b6a-...-x1` SUCCEEDED in 9 min 44 s, status COMPLETE, 12:03, 1920x1080.
   Scene 11 was planned as two pieces of 524 frames (233 s and 236 s on the render function; before: one chunk of 1,048 frames over 600 s). No failed task in the run.
   Frames reviewed, including across the seam of the two pieces (no jump). Cost of the continue about USD 0.26.
+
+## Prod (5 Dec 2026, owner pre-authorised after the QA result)
+
+`scripts/deploy_prod.sh main2` from commit 0cd5f69f, with the values the live prod stack already has (API and login-domain certificates, admin password flow on as it was). `cdk diff` first: only Lambda code
+(40 functions) and the two workflow definitions changed. After: `plans_admin.py config show --stage prod` identical before and after; prod chunk states carry `Sandbox.Timedout MaxAttempts 0`;
+workflow limit still 3600 s; Cognito mobile client flows unchanged; only `videomk-prod` was updated. `CHUNK_MAX_FRAMES_HD` is the code default (800), not a stored knob.
