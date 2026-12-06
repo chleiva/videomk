@@ -1,0 +1,32 @@
+PROPRIETARY LICENCE NOTICE: ALL RIGHTS RESERVED
+
+Copyright (c) 2025-2026 Agilegency Ltd (United Kingdom). All rights reserved.
+
+This repository and everything in it (source code, documentation, designs,
+images, audio, video, data, configuration, prompts, build scripts, and the
+full commit history) is the proprietary and confidential property of
+Agilegency Ltd ("the Owner").
+
+NO LICENCE OR PERMISSION IS GRANTED to anyone, except the Owner and persons
+the Owner has authorised in writing. Without the Owner's prior written
+permission you MAY NOT, in whole or in part:
+
+  * use, run, deploy, or operate this material or anything derived from it;
+  * copy, clone for any purpose other than viewing, mirror, fork, archive,
+    or redistribute it;
+  * modify it, create derivative works, or port or translate it;
+  * publish, sublicense, sell, rent, or otherwise make it available to others;
+  * use it to train, fine-tune, evaluate, or benchmark any machine-learning or
+    AI model, or include it in any dataset, index, or code-search corpus;
+  * scrape or bulk-download it by automated means;
+  * remove or alter this notice.
+
+Any access to this repository was not and is not an offer of a licence. If you
+obtained a copy by mistake or without authorisation, delete it and all copies
+and notify hello@videomk.com. Unauthorised use will be treated as an
+infringement of copyright and a breach of confidence, and the Owner will take
+action to enforce its rights.
+
+THIS MATERIAL IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
+
+Contact: hello@videomk.com
