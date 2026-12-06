@@ -1,14 +1,1 @@
----
-import BaseLayout from "../layouts/BaseLayout.astro";
-import GenerationsPage from "../components/GenerationsPage";
----
-<BaseLayout title="Generations — videomk">
-	<script>
-		{`
-		  import('/src/lib/auth.ts').then(async (m) => {
-		    try { await m.handleAuthCodeIfPresent(); } catch {}
-		  });
-		`}
-	</script>
-	<GenerationsPage client:idle />
-</BaseLayout>
+<p>Hello World - this is a test</p>

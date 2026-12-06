@@ -1,3 +1,1 @@
-# Handlers package for Step Functions tasks
-
-
+print("Hello World - this is a test")
